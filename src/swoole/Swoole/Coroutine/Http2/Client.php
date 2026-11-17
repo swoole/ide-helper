@@ -40,7 +40,7 @@ class Client
     public string $errMsg = '';
 
     /**
-     * Unused. The property is declared for backward compatibility but, as of Swoole 6.1.12, is never updated by
+     * Unused. The property is declared for backward compatibility but, as of Swoole 6.1.13, is never updated by
      * Swoole; it always stays -1. Use property $socket to access the underlying connection instead.
      *
      * @see \Swoole\Coroutine\Http2\Client::$socket
@@ -48,7 +48,7 @@ class Client
     public int $sock = -1;
 
     /**
-     * Unused. The property is declared for backward compatibility but, as of Swoole 6.1.12, is never updated by
+     * Unused. The property is declared for backward compatibility but, as of Swoole 6.1.13, is never updated by
      * Swoole; it always stays 0.
      */
     public int $type = 0;
@@ -242,7 +242,9 @@ class Client
      *                        - No complete frame is received within the given timeout, or reading from the socket fails
      *                        (e.g., because the server closed the connection).
      *                        - A GOAWAY frame is received. The connection gets closed, and properties $errCode, $errMsg
-     *                        and $serverLastStreamId are updated based on the content of the frame.
+     *                        and $serverLastStreamId are updated based on the content of the frame. Since Swoole 6.1.13,
+     *                        a GOAWAY frame too short to be valid closes the connection too, with property $errCode set
+     *                        to SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR and $serverLastStreamId left unchanged.
      *                        - A received frame can't be handled, e.g., when sending back a SETTINGS/PING
      *                        acknowledgement or a WINDOW_UPDATE frame fails, or when the payload of a gzip-compressed
      *                        DATA frame can't be decompressed.

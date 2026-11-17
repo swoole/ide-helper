@@ -143,7 +143,12 @@ class Client
      * For failed requests, the value is one of the SWOOLE_HTTP_CLIENT_ESTATUS_* constants:
      *   - SWOOLE_HTTP_CLIENT_ESTATUS_CONNECT_FAILED (-1): failed to connect to the server.
      *   - SWOOLE_HTTP_CLIENT_ESTATUS_REQUEST_TIMEOUT (-2): the request timed out.
-     *   - SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET (-3): the connection was reset by the server.
+     *   - SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET (-3): the connection was reset by the server. Since Swoole 6.1.13,
+     *     this is also the case when the server closes the connection before the response is complete (e.g., fewer
+     *     bytes of body than its "Content-Length" header says, or a chunked body without its final chunk); before,
+     *     such a cut-off response was accepted as a successful one when the server had asked to close the connection
+     *     (e.g., with a "Connection: close" header, or by answering in HTTP/1.0). A response that has neither a
+     *     "Content-Length" header nor chunked encoding ends when the connection closes, so it's still accepted.
      *   - SWOOLE_HTTP_CLIENT_ESTATUS_SEND_FAILED (-4): failed to send the request.
      */
     public int $statusCode = 0;
