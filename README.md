@@ -122,35 +122,40 @@ instead, e.g. `composer require --dev swoole/ide-helper:~6.1.10`.
 
 Some Swoole features exist only when the extension is built with a particular configuration option. The stubs declare
 them unconditionally, so your IDE offers them even if your Swoole build doesn't include them; each one's docblock says
-what it needs. Since Swoole 6.2.0, the build options the stubs document are:
+what it needs. The build options the stubs document are listed below, each with the Swoole version since which it
+works as described:
 
 * Interoperability with PHP's own sockets extension (`Swoole\Server::getSocket()`, `Swoole\Server\Port::getSocket()`,
   `Swoole\Client::getSocket()`, passing a `\Socket` object to `Swoole\Event::add()`, and the `$__ext_sockets_*`
-  bookkeeping properties of `Swoole\Coroutine\Socket`): `--enable-sockets`.
+  bookkeeping properties of `Swoole\Coroutine\Socket`): `--enable-sockets` (since Swoole 5.1.0).
 * `Swoole\Thread` and the rest of the `Swoole\Thread\` namespace: PHP compiled with Zend Thread Safety (ZTS) enabled,
-  and Swoole installed with `--enable-swoole-thread`.
-* The `swoole_native_curl_*()` functions and the `SWOOLE_HOOK_NATIVE_CURL` hook flag: `--enable-swoole-curl`.
+  and Swoole installed with `--enable-swoole-thread` (since Swoole 6.0.0).
+* The `swoole_native_curl_*()` functions, and the `SWOOLE_HOOK_NATIVE_CURL` hook flag taking effect (the constant itself
+  is defined in every build): `--enable-swoole-curl` (since Swoole 4.6.0).
 * The coroutine-friendly PDO hook flags (`SWOOLE_HOOK_PDO_PGSQL`, `SWOOLE_HOOK_PDO_ODBC`, `SWOOLE_HOOK_PDO_ORACLE`,
   `SWOOLE_HOOK_PDO_SQLITE`, `SWOOLE_HOOK_PDO_FIREBIRD`): `--enable-swoole-pgsql`, `--with-swoole-odbc`,
-  `--with-swoole-oracle`, `--enable-swoole-sqlite`, and `--with-swoole-firebird` respectively.
+  `--with-swoole-oracle`, `--enable-swoole-sqlite` (all four since Swoole 5.1.0), and `--with-swoole-firebird`
+  (since Swoole 6.2.0) respectively.
 * Running file operations through io_uring (a Linux facility for asynchronous I/O), and the `SWOOLE_IOURING_*`
-  constants: `--enable-iouring` (or `--with-liburing-dir`).
-* Driving the sockets of `Swoole\Coroutine\Http\Server` through io_uring as well, which changes nothing in how the
-  server is used from PHP: `--enable-uring-socket`, on top of one of the two io_uring options above.
+  constants: `--enable-iouring` (since Swoole 6.0.0) or `--with-liburing-dir` (since Swoole 6.2.0).
+* Driving coroutine sockets through io_uring as well (those of `Swoole\Coroutine\Socket`, `Swoole\Coroutine\Client`,
+  the coroutine HTTP and HTTP/2 clients, `Swoole\Coroutine\Http\Server`, and sockets hooked by
+  `Swoole\Runtime::enableCoroutine()`), which changes nothing in how they're used from PHP: `--enable-uring-socket`
+  (since Swoole 6.2.0), on top of one of the two io_uring options above.
 * The experimental "stdext" module (calling methods directly on plain strings, arrays, and streams, plus functions
-  such as `swoole_typed_array()`): `--enable-swoole-stdext`.
+  such as `swoole_typed_array()`): `--enable-swoole-stdext` (since Swoole 6.1.0).
 * `Swoole\Coroutine::getExecuteTime()`, which reports how long the current coroutine has been running:
-  `--enable-swoole-coro-time`. The official `phpswoole/swoole` Docker images are built without it.
+  `--enable-swoole-coro-time` (since Swoole 5.0.0). The official `phpswoole/swoole` Docker images are built without it.
 * Resolving DNS through the c-ares library, which is what makes the `Swoole\Constant::OPTION_DNS_LOOKUP_RANDOM` runtime
-  option take effect in `Swoole\Coroutine::gethostbyname()`: `--enable-cares`.
+  option take effect in `Swoole\Coroutine::gethostbyname()`: `--enable-cares` (since Swoole 4.7.0).
 * Debug logging, reported by the `SWOOLE_DEBUG` constant (`true` in such a build, `false` otherwise):
-  `--enable-debug-log`.
+  `--enable-debug-log` (since Swoole 4.2.11).
 * A coroutine-friendly copy of PHP 8.4's `ftp` extension compiled into Swoole in place of the original: the `ftp_*()`
-  functions, the `FTP\Connection` class, and the `FTP_*` constants, with `ftp_ssl_connect()` included when OpenSSL is
-  available: `--enable-swoole-ftp`.
+  functions (`ftp_ssl_connect()` included), the `FTP\Connection` class, and the `FTP_*` constants:
+  `--enable-swoole-ftp` (since Swoole 6.2.0).
 * A coroutine-friendly copy of the PECL `ssh2` extension compiled into Swoole in place of the original: the `ssh2_*()`
   functions, the `SSH2_*` constants, and the `ssh2.*` stream wrappers, except that `ssh2_poll()` is not provided:
-  `--with-swoole-ssh2[=DIR]`.
+  `--with-swoole-ssh2[=DIR]` (since Swoole 6.2.0).
 
 The last two replace the stock extensions outright: PHP refuses to load Swoole next to the `ftp` or `ssh2` extension
 in such a build. This package ships no stubs for them, on purpose. The functions keep their original names and
@@ -185,20 +190,21 @@ Besides the standard PHPDoc tags, the stubs use a few conventions you'll see in 
 ## PHP configuration settings
 
 <!-- BEGIN: ini-directives -->
-Since Swoole 6.2.0, Swoole's behavior can be tuned with the following ini directives:
+Swoole's behavior can be tuned with the following ini directives ("Since" is the Swoole version since which each one
+works as listed):
 
-| Directive                            | Type    | Default           | Where it can be set |
-|--------------------------------------|---------|-------------------|---------------------|
-| `swoole.enable_library`              | Boolean | `On`              | Anywhere            |
-| `swoole.enable_fiber_mock`           | Boolean | `Off`             | Anywhere            |
-| `swoole.enable_preemptive_scheduler` | Boolean | `Off`             | Anywhere            |
-| `swoole.display_errors`              | Boolean | `On`              | Anywhere            |
-| `swoole.use_shortname`               | Boolean | `On`              | `php.ini` only      |
-| `swoole.socket_buffer_size`          | Integer | `8388608` (8 MiB) | Anywhere            |
-| `swoole.blocking_detection`          | Boolean | `Off`             | `php.ini` only      |
-| `swoole.blocking_threshold`          | Integer | `100000` (100 ms) | `php.ini` only      |
-| `swoole.profile`                     | Boolean | `Off`             | `php.ini` only      |
-| `swoole.leak_detection`              | Boolean | `Off`             | `php.ini` only      |
+| Directive                            | Type    | Default           | Where it can be set | Since   |
+|--------------------------------------|---------|-------------------|---------------------|---------|
+| `swoole.enable_library`              | Boolean | `On`              | Anywhere            | `4.4.0` |
+| `swoole.enable_fiber_mock`           | Boolean | `Off`             | Anywhere            | `5.1.0` |
+| `swoole.enable_preemptive_scheduler` | Boolean | `Off`             | Anywhere            | `4.4.0` |
+| `swoole.display_errors`              | Boolean | `On`              | Anywhere            | `4.0.0` |
+| `swoole.use_shortname`               | Boolean | `On`              | `php.ini` only      | `4.0.0` |
+| `swoole.socket_buffer_size`          | Integer | `8388608` (8 MiB) | Anywhere            | `6.2.0` |
+| `swoole.blocking_detection`          | Boolean | `Off`             | `php.ini` only      | `6.2.0` |
+| `swoole.blocking_threshold`          | Integer | `100000` (100 ms) | `php.ini` only      | `6.2.0` |
+| `swoole.profile`                     | Boolean | `Off`             | `php.ini` only      | `6.2.0` |
+| `swoole.leak_detection`              | Boolean | `Off`             | `php.ini` only      | `6.2.0` |
 
 "`php.ini` only" directives can't be changed with `ini_set()` at runtime; set them in a `php.ini` file, or with
 `php -d` on the command line.
