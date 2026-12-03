@@ -187,12 +187,18 @@ with an 8.2 minimum), build-flag-gated symbol documentation, tag grouping, and c
 Beyond that general checklist, a version bump specifically also requires:
 - **`@see` tags pointing at a specific swoole-src line for the previously supported version** — update both the tag
   and the line number for the new release; the referenced line routinely moves even when unchanged conceptually.
-- **Prose pinned to the previously supported version** (CLAUDE.md's "As of Swoole X.Y.Z ..." rule) — these are
-  claims about one specific release, so grep `src/swoole/` for the old version number and re-verify each hit against
-  the new release before re-anchoring it, rather than blindly bumping the number onto a claim that may no longer
-  hold. Note that this catches only prose naming the *immediately* previous version; a claim last re-anchored
-  several releases ago won't show up in that grep, so also re-check any "as of"-style note in a file you're already
-  editing for other reasons. Leave deliberately historical prose ("Before Swoole 6.2.1, ...") pinned where it is.
+- **Version-anchored prose** (CLAUDE.md's "Prose that ties a claim about current behavior to a Swoole version"
+  rule). **Never bump an "As of Swoole X.Y.Z" or "Since Swoole X.Y.Z" note to the target version.** A claim about
+  current behavior is anchored to the first release where it holds ("Since Swoole X.Y.Z, ..."), so a patch release
+  that leaves it true changes nothing about it. Grep `src/swoole/` for "Since Swoole" and "As of Swoole" and
+  re-verify each claim against the target release:
+  - still true, written as "Since": leave it alone;
+  - still true, written as "As of": convert it to "Since" with the first release where it holds, traced through
+    swoole-src's history per CLAUDE.md (if you can't trace it with confidence, leave it and list it in your report);
+  - no longer true: rewrite it as history ("From Swoole A to B, ..." / "Before Swoole C, ...") or drop it, and state
+    the new behavior;
+  - a claim that only becomes true in the target release: write it as "Since Swoole <target>, ...".
+  Leave prose that already records history ("Before Swoole 6.2.1, ...") pinned where it is.
 - **Changed method/function arguments** — don't silently update the signature; add a comment showing what it looked
   like before and what it looks like now.
 - **Newly deprecated but still-present symbols** in this diff specifically — add `@deprecated X.Y.Z <replacement>` +

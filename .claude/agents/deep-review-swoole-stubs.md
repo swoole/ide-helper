@@ -163,6 +163,12 @@ against the stub line by line. Concretely:
   number. Referenced code moves between releases even when it hasn't changed conceptually, so open the file at that
   line in `/tmp/swoole-review` and confirm it still points at what the docblock claims; fix the line number (and the
   tag, if it's behind) when it doesn't. A link that silently drifted to an unrelated line is worse than no link.
+- **Version-anchored prose** (CLAUDE.md's "Prose that ties a claim about current behavior to a Swoole version"
+  rule): re-verify every "Since Swoole X.Y.Z" / "As of Swoole X.Y.Z" note in a file you're reviewing against the
+  checkout from Step 0, but **never re-anchor one to the version you're reviewing**. A claim that still holds keeps
+  its "Since" version. An "As of" note gets converted to "Since" with the first release where the claim holds,
+  traced through swoole-src's history (if you can't trace it with confidence, leave it and log it in the progress
+  file). A claim that no longer holds gets rewritten as history.
 - **Signatures that changed since the last reviewed release**: per CLAUDE.md, don't just quietly correct a signature —
   add a comment recording what it looked like before and what it looks like now, so the history is visible at a
   glance. This applies to any signature you change here, not only to ones changed by a version bump.
