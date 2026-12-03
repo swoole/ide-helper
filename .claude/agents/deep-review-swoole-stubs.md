@@ -41,8 +41,13 @@ symbol-by-symbol review.
 # Step 0: pin down the version to review against
 
 Determine the Swoole version this project currently supports the same way `prepare-swoole-release` does: the
-highest stable tag in this repo's own git history, cross-checked against `src/swoole/constants.php`'s
-`SWOOLE_VERSION` define and the most recent "updates for Swoole X.Y.Z"-style commit. They should agree; if they
+highest stable tag reachable from the current branch (other branches carry other release lines, so the newest tag in
+the whole repository may belong to a different line), cross-checked against `src/swoole/constants.php`'s
+`SWOOLE_VERSION` define and the most recent "updates for Swoole X.Y.Z"-style commit:
+```bash
+git tag --merged HEAD --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1
+```
+They should agree; if they
 don't, flag it and pick the one `SWOOLE_VERSION` actually reflects (that's what the shipped stubs claim to be).
 
 Fetch the *same* version's tag from swoole-src (no version bump — you're reviewing what's already meant to be
@@ -270,7 +275,9 @@ says what each part must contain):
 3. **Version examples and minimum PHP version** (the `version-examples` and `php-requirements` markers, plus the
    "Contributing" tag example, its "valid PHP X.Y syntax" bullet, and its `phplint` image): must name the current
    `SWOOLE_VERSION` and CLAUDE.md's minimum PHP version, which in turn must match the `#error "require PHP version X.Y
-   or later"` check in `ext-src/php_swoole_private.h` at the tag.
+   or later"` check in `ext-src/php_swoole_private.h` at the tag. The newest PHP version in README's "checked against"
+   range and in `.github/workflows/syntax_checks.yml` must match the `#error "require PHP version X.Y or earlier"`
+   upper bound next to it, and the Swoole minor line named in those sentences must be the current one.
 
 4. **"What's included"**: must still describe what's under `src/`.
 

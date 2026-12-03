@@ -159,8 +159,12 @@ was blank, and don't reorder the checks so a fail-open one runs before check 1.
      TARGET_VERSION=6.1.0 # substitute the version you were given
      grep -nF "version \`${TARGET_VERSION}\` of this package documents Swoole \`v${TARGET_VERSION}\`" README.md
      grep -niE "as of Swoole [0-9]" README.md
+     grep -nF "Swoole ${TARGET_VERSION%.*} " README.md
      ```
-     The first command must print a line, and the second must print nothing: README's version-anchored entries name
+     The first and third commands must each print at least one line, and the second must print nothing. The third
+     catches a README still naming the previous minor line in its prose ("Swoole 6.2 requires PHP 8.2 or later") after
+     `master` moved to a new one; an empty version can't satisfy it either, since `Swoole ` followed by two spaces
+     appears nowhere. README's version-anchored entries name
      the first release each one holds for (CLAUDE.md's "Per-entry versions"), never the release being published.
      Either one failing is a hard stop, not a warning: the tag freezes `README.md` as it appears on GitHub and
      Packagist for that release, and a stale version example can't be corrected without cutting another release,
@@ -184,10 +188,10 @@ was blank, and don't reorder the checks so a fail-open one runs before check 1.
      they're about to be published for, and `prepare-swoole-release` (its README step) is what brings them in line.
      This fails closed on an empty version (`curl -f` then fetches a nonexistent path and fails).
    - Work out whether this release changes the minimum PHP version compared with this line's previous release, which
-     decides the release body in Step 2. Before Step 1 creates the new tag, `git describe` still resolves to the
-     previous release:
+     decides the release body in Step 2. Before Step 1 creates the new tag, the newest release tag reachable from this
+     branch is still the previous release:
      ```bash
-     PREVIOUS_VERSION=$(git describe --tags --abbrev=0 HEAD)
+     PREVIOUS_VERSION=$(git tag --merged HEAD --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
      echo "${PREVIOUS_VERSION}"
      git show "${PREVIOUS_VERSION}:CLAUDE.md" | grep -oE 'Minimum supported PHP version on this branch: [0-9]+\.[0-9]+'
      ```
@@ -195,6 +199,9 @@ was blank, and don't reorder the checks so a fail-open one runs before check 1.
      different version, or nothing at all (that release predates the line being added to `CLAUDE.md`), treat the
      minimum as changed. Show `PREVIOUS_VERSION` and the outcome in your Step 0 summary, and if `PREVIOUS_VERSION`
      doesn't look like the release just before the target version on this line, stop and ask rather than guessing.
+     For the first release of a new minor line (`X.Y.0`, prepared on `master`), the expected `PREVIOUS_VERSION` is the
+     last release of the line before it (e.g. `6.2.7` for `6.3.0`), since `master` was cut from that line. Comparing
+     against it is exactly right: it tells users of the old line whether moving up changes their PHP requirement.
    If any check fails, stop and explain what's missing — most likely the stub changes for this version haven't
    been prepared/merged yet (that's `prepare-swoole-release`'s job, run beforehand).
 

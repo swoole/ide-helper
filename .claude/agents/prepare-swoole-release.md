@@ -199,6 +199,14 @@ Beyond that general checklist, a version bump specifically also requires:
     the new behavior;
   - a claim that only becomes true in the target release: write it as "Since Swoole <target>, ...".
   Leave prose that already records history ("Before Swoole 6.1.10, ...") pinned where it is.
+  When the target starts a new minor line on `master` (`X.Y.0`), every note naming a release of the previous line
+  (e.g. "Since Swoole 6.2.7") has to be re-checked against `vX.Y.0` by reading the code there, per CLAUDE.md's rule
+  on notes across release lines: swoole-src fixes each minor line with its own commits, so `git tag --contains` on the
+  older line's commit tells you nothing about the new line.
+- **Fixes also shipped on another maintained line.** If a swoole-src change you document here also went into a
+  release of another maintained line (compare that line's latest tag), say so in your report, naming the stub and the
+  other line's release, so the maintainer can decide whether to port the docblock change. Don't switch branches to do
+  it yourself.
 - **Changed method/function arguments** — don't silently update the signature; add a comment showing what it looked
   like before and what it looks like now.
 - **Newly deprecated but still-present symbols** in this diff specifically — add `@deprecated X.Y.Z <replacement>` +
@@ -221,7 +229,10 @@ Follow CLAUDE.md's "README maintenance" section — re-read it fresh, like the s
 
 1. **Version examples.** Grep `README.md` for the previously supported version (`CURRENT_VERSION`, with and without
    the "v" prefix, and the `X.Y.x` minor line if the minor changed) and bump each hit inside the
-   `version-examples` markers, plus the tag example in "Contributing", to the target version.
+   `version-examples` markers, plus the tag example in "Contributing", to the target version. When the minor changed,
+   also grep for the bare old minor (e.g. `Swoole 6.2`): the `php-requirements` block and the "Contributing" syntax
+   bullet name the Swoole minor line in prose, and the patch-version grep misses those. Where README gives an older
+   maintenance branch as an example (e.g. "(e.g. `6.1.x`)" with `~6.1.10`), point it at the line just cut off.
 2. **PHP configuration settings (ini directives).** Two passes over `ext-src/php_swoole.cc`, both from the Step 1
    checkout:
    - *Diff*: `git diff vCURRENT_VERSION vTARGET_VERSION -- ext-src/php_swoole.cc`, looking at every hunk inside the
@@ -263,8 +274,12 @@ Follow CLAUDE.md's "README maintenance" section — re-read it fresh, like the s
    arginfo of Swoole's copy against the original extension at the matching PHP version.
 4. **Inventory of included files.** If Step 3 added or removed a top-level file under `src/swoole/`, or changed how
    `src/swoole_library/` is shipped, update "What's included" to match.
-5. **Minimum PHP version.** Read the `#if PHP_VERSION_ID < ...` / `#error "require PHP version X.Y or later"` check
-   in `ext-src/php_swoole_private.h` at `vTARGET_VERSION` (cross-check `package.xml`'s `<min>`). If it differs from
+5. **Supported PHP versions.** Read the `#if PHP_VERSION_ID < ...` / `#error "require PHP version X.Y or later"` check
+   in `ext-src/php_swoole_private.h` at `vTARGET_VERSION` (cross-check `package.xml`'s `<min>`), and the
+   `#error "require PHP version X.Y or earlier"` upper bound right next to it (cross-check `<max>`). If only the upper
+   bound changed, update the PHP matrix in `.github/workflows/syntax_checks.yml` (add or drop its newest entries), the
+   "Check PHP syntax" sentence in CLAUDE.md's "Commands" that lists the CI versions, and the "checked against PHP X.Y
+   through X.Y" range in README's `php-requirements` block. Then for the minimum: If it differs from
    CLAUDE.md's "Minimum supported PHP version on this branch", update everything that depends on it together, and
    call it out in the commit body: that CLAUDE.md fact and the "Inline declarations must be valid PHP X.Y syntax"
    convention (including its examples of what is and isn't allowed), the syntax-check image in CLAUDE.md's

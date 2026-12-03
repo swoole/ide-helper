@@ -24,7 +24,20 @@ Older lines (`5.1.x`, `5.0.x`, `4.8.x`, …) have branches of their own too. A r
 committed, and tagged on the branch that owns `X.Y` — `X.Y.x` if that branch exists, otherwise `master` — never on
 another branch, even when two branches happen to hold the same stubs (right after a branch is cut, for instance).
 When `master` moves on to a new minor line, cut the old line off as an `X.Y.x` branch from `master` first, then
-prepare the new minor on `master`.
+prepare the new minor on `master`. A few files say which branch they're on, so a newly cut branch needs its own
+wording, and `master` keeps its own (see `6.2.x` for the maintenance-branch wording):
+
+- README's version-examples paragraph about branches: `master` tracks the latest minor line and points at
+  `dev-master`, while an `X.Y.x` branch says its releases come from that maintenance branch and points at
+  `X.Y.x-dev`. The "Contributing" link to `CLAUDE.md` names the branch's own `blob/<branch>/CLAUDE.md`.
+- This file's "README maintenance" rule for version examples, worded for that branch.
+
+Once `master` holds the new minor's stubs, don't merge an `X.Y.x` branch into `master`, or the other way round: the
+two lines carry different version constants, version notes, and README values. Port a change on its own instead,
+and re-check it against the other line's own Swoole release before committing it there. That applies to stub fixes
+too: when a release update documents a fix that swoole-src also shipped on another maintained line (as it often
+does, e.g. 6.1.14 and 6.2.7 carried the same fixes), the same docblock change usually belongs on that line's branch,
+anchored to that line's own release.
 
 Changes that aren't tied to one Swoole version (this file, `.claude/` agents and skills, CI workflows, coding-style
 config) are made on `master` and then ported to the maintained branches. When porting, keep each branch's own
@@ -65,6 +78,10 @@ PHP matrix in
 convention, and the README parts listed under "README maintenance". Each branch keeps its own value (this `6.1.x`
 maintenance branch stays on PHP 8.1 because Swoole 6.1 does, while `6.2.x` requires PHP 8.2 because Swoole 6.2 does),
 so never copy this value across branches.
+
+That cap is mirrored the same way as the minimum: the newest entry of that PHP matrix, and the "through X.Y" end of
+the PHP range in README's `php-requirements` block, follow it (`package.xml`'s `<max>` should agree). A patch release
+can raise the cap without touching the minimum, so check it on every release.
 
 Check coding style (dry run, matches CI):
 ```bash
@@ -229,8 +246,15 @@ conventions consistently — they are what every existing file already follows a
   instead (e.g. "From Swoole 6.1.0 to 6.1.13, ..." or "Before Swoole 6.1.14, ..."). Prose that already records
   history (e.g. "Since Swoole 6.1.2, false is also returned while the connection is still in the process of being
   closed", as used in `Swoole\Server::exists()`) stays pinned to the version where the behavior actually changed.
-  All of this is about prose in docblocks; the `@since X.Y.Z` tag on a new symbol is covered above, and README's
-  per-entry versions are covered in "README maintenance".
+  A version named in such a note is read as covering every later release, so on each branch it must be true for that
+  branch's own line. swoole-src fixes each minor line separately, so the same fix lands as different commits in
+  different releases, and `git tag --contains` only follows one of them. The first release of a new minor line on
+  `master` (`X.Y.0`) inherits every note from the previous line: re-check each against `vX.Y.0` by reading its code,
+  not by following commits. A "Since Swoole 6.2.7" claim stays only if `v6.3.0` behaves that way too. If the new line
+  got the change later, anchor the note to the release on the new line that has it ("Since Swoole 6.3.1"). If the new
+  line doesn't have it at all, drop the note or rewrite it for what the new line actually does. All of this is about
+  prose in docblocks; the `@since X.Y.Z` tag on a new symbol is covered above, and README's per-entry versions are
+  covered in "README maintenance".
 - After editing, run the coding style and syntax check commands above before committing.
 
 ## README maintenance
@@ -253,9 +277,12 @@ branch supports, so they go stale on a release unless re-checked. The largest ar
   developer, like a stub docblock; don't state a default you can't trace to source. On a release, diff that block
   between the previous and new tags as well as comparing the whole list, so a changed default or mode isn't missed. See
   "Per-entry versions" below for what the "Since" column holds.
-- **Minimum PHP version** (inside the `php-requirements` markers, plus the "valid PHP X.Y syntax" bullet and the
+- **Supported PHP versions** (inside the `php-requirements` markers, plus the "valid PHP X.Y syntax" bullet and the
   `phplint` image in "Contributing"): must match "Minimum supported PHP version on this branch" in "Commands" above,
-  including the pointer telling users on an older PHP version which release line of this package to use instead.
+  and the newest PHP version CI checks (also in "Commands"), including the pointer telling users on an older PHP version
+  which release line of this package to use instead. These sentences also name the Swoole minor line itself ("Swoole
+  6.2 requires PHP 8.2 or later"), which changes when `master` moves to a new minor line even if the PHP versions
+  don't.
 - **Build options** ("Features that depend on build options"): a complete list of every `--enable-*`/`--with-*`
   configure option from swoole-src's `config.m4` that the stubs name, each with what it gates in PHP terms. On a
   release, diff `config.m4` between the previous and new tags and re-verify the whole list against the new tag: add an
