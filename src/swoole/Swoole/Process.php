@@ -670,6 +670,10 @@ class Process
      * over (typically the default action of the signal); before, depending on how signals were being watched, the
      * signal could instead stay in Swoole's hands with no callback attached and be silently dropped.
      *
+     * Before Swoole 6.1.13, in a build with thread support, handlers registered from the main thread could crash the
+     * whole process when another thread ended, or when a user process of a server running in SWOOLE_THREAD mode
+     * started.
+     *
      * @param int $signal_no The signal number, e.g., SIGTERM, SIGUSR1, or SIGCHLD.
      * @param callable|int|null $callback The callback function, called with the signal number as its only argument
      *                                    when the signal arrives. When null is passed, the handler registered before
