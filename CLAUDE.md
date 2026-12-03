@@ -237,10 +237,10 @@ branch supports, so they go stale on a release unless re-checked. The largest ar
 `<!-- END: ini-directives -->`) to show where automated updates belong:
 
 - **Version examples** (inside the `version-examples` markers, e.g. "version `X.Y.Z` of this package documents
-  Swoole `vX.Y.Z`", `composer require --dev swoole/ide-helper:~X.Y.Z`, "currently `X.Y.Z`"; plus the `vX.Y.Z` tag
+  Swoole `vX.Y.Z`", `composer require --dev swoole/ide-helper:~X.Y.Z`, "currently `X.Y.x`"; plus the `vX.Y.Z` tag
   example in the "Contributing" section): must name the version the current branch supports (`SWOOLE_VERSION` in
-  `src/swoole/constants.php`). This is the `6.2.x` maintenance branch, so that's always this branch's own 6.2 line,
-  never master's.
+  `src/swoole/constants.php`). On a maintenance branch (e.g. `6.2.x` or `6.1.x`), that's the branch's own line,
+  not master's.
 - **PHP configuration settings** (inside the `ini-directives` markers): must match the `PHP_INI_BEGIN()` …
   `PHP_INI_END()` block in `ext-src/php_swoole.cc` at that release's tag — every directive listed (none extra, none
   missing), with its real type, default, and where it can be set (`PHP_INI_ALL` = anywhere; `PHP_INI_SYSTEM` = `php.ini`

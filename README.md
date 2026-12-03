@@ -63,12 +63,12 @@ The `~6.2.7` constraint installs the newest `6.2.x` release that is `6.2.7` or l
 fixes made in later patch releases while staying on the same minor line as your Swoole extension. To pin one exact
 release instead, drop the `~` (`swoole/ide-helper:6.2.7`).
 
-Releases for the Swoole 6.2 line (currently `6.2.7`) are made from this package's `6.2.x` maintenance branch, while
-the `master` branch tracks the latest Swoole minor line. To use the latest unreleased 6.2 stubs from the `6.2.x`
-branch instead:
+The `master` branch tracks the latest Swoole minor line (currently `6.2.x`). Older minor lines are released from their
+own maintenance branches (e.g. `6.1.x`), so a constraint like `~6.1.10` keeps working for them. To use the latest
+unreleased stubs from the `master` branch instead:
 
 ```bash
-composer require --dev swoole/ide-helper:6.2.x-dev
+composer require --dev swoole/ide-helper:dev-master
 ```
 <!-- END: version-examples -->
 
@@ -255,7 +255,7 @@ Bug reports and pull requests are welcome. If a stub doesn't match Swoole, pleas
   ```
 
 The full set of stub-writing conventions is in
-[CLAUDE.md](https://github.com/swoole/ide-helper/blob/6.2.x/CLAUDE.md).
+[CLAUDE.md](https://github.com/swoole/ide-helper/blob/master/CLAUDE.md).
 
 ## License
 
