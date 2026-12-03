@@ -11,6 +11,26 @@ to give IDEs (PhpStorm, VS Code, etc.) accurate autocompletion, type hints, and 
 classes/functions/constants that are actually implemented in C by the Swoole extension (and, for one subtree, in the
 companion `swoole/library` PHP package).
 
+## Branches and release lines
+
+Each Swoole minor line is documented on its own branch, and this project's releases mirror Swoole's version numbers
+(release `X.Y.Z` of this package documents Swoole `vX.Y.Z`):
+
+- `master` — the newest Swoole minor line, currently **6.3.x** (Swoole 6.3).
+- `6.2.x` — the Swoole 6.2 line.
+- `6.1.x` — the Swoole 6.1 line.
+
+Older lines (`5.1.x`, `5.0.x`, `4.8.x`, …) have branches of their own too. A release `X.Y.Z` is always prepared,
+committed, and tagged on the branch that owns `X.Y` — `X.Y.x` if that branch exists, otherwise `master` — never on
+another branch, even when two branches happen to hold the same stubs (right after a branch is cut, for instance).
+When `master` moves on to a new minor line, cut the old line off as an `X.Y.x` branch from `master` first, then
+prepare the new minor on `master`.
+
+Changes that aren't tied to one Swoole version (this file, `.claude/` agents and skills, CI workflows, coding-style
+config) are made on `master` and then ported to the maintained branches. When porting, keep each branch's own
+values — its minimum supported PHP version, its Swoole version, and the README parts derived from them — rather
+than copying `master`'s.
+
 There are two distinct kinds of source under `src/`, and they are maintained very differently:
 
 - `src/swoole/` — pure stubs for the Swoole C extension. Every class/method/function here mirrors a symbol exported
@@ -43,7 +63,7 @@ earlier"`): Swoole 6.1 doesn't build on PHP 8.5, so the PHP matrix in `.github/w
 PHP matrix in
 `.github/workflows/syntax_checks.yml`, the image of the syntax-check command below, the "Inline declarations"
 convention, and the README parts listed under "README maintenance". Each branch keeps its own value (this `6.1.x`
-maintenance branch stays on PHP 8.1 because Swoole 6.1 does, while `master` moved to PHP 8.2 along with Swoole 6.2),
+maintenance branch stays on PHP 8.1 because Swoole 6.1 does, while `6.2.x` requires PHP 8.2 because Swoole 6.2 does),
 so never copy this value across branches.
 
 Check coding style (dry run, matches CI):
