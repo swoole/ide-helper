@@ -876,6 +876,12 @@ class Server
      * 1, 2, ...), whatever keys the $tasks array uses; e.g., passing ['a' => 'foo', 'b' => 'bar'] returns the result
      * of task 'foo' at index 0 and that of task 'bar' at index 1. The array passed in is never modified.
      *
+     * Since Swoole 6.1.13, when only some of the tasks can't be dispatched (e.g., a large task whose data can't be
+     * written to a temporary file under option \Swoole\Constant::OPTION_TASK_TMPDIR), those tasks get false in the
+     * returned array, and this method still waits for the results of the other tasks. Before, such a failure could
+     * make this method return before all the other tasks had finished, leaving their results out, and the results of
+     * tasks near the end of the $tasks array could be dropped with a warning.
+     *
      * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023 (with more tasks, a warning is
      *                       raised and false is returned). Must not be empty: an empty array makes this method return
      *                       false, with function swoole_last_error() returning SWOOLE_ERROR_TASK_DISPATCH_FAIL.

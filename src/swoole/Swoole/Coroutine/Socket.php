@@ -584,7 +584,9 @@ class Socket
      * descriptor, so closing it does NOT close the pipe itself.
      *
      * If other coroutines are waiting on the socket (e.g., blocked in a recv() or accept() call), their operations are
-     * canceled first (they fail and return FALSE), and the socket is closed once they have left.
+     * canceled first (they fail and return FALSE). Since Swoole 6.1.13, the socket is then closed as soon as those
+     * coroutines have left it. Before, it was only marked for closing: any further operation on it failed, but it
+     * wasn't actually closed until the socket object itself was destroyed.
      *
      * Since Swoole 6.1.13, the underlying file descriptor is released as soon as the socket is closed: a listening
      * socket frees its port right away (so it can be listened on again), and a socket bound to a Unix socket file
