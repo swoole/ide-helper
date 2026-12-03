@@ -245,6 +245,9 @@ class Client
      *                        and $serverLastStreamId are updated based on the content of the frame. Since Swoole 6.1.13,
      *                        a GOAWAY frame too short to be valid closes the connection too, with property $errCode set
      *                        to SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR and $serverLastStreamId left unchanged.
+     *                        - Since Swoole 6.1.14, a PING frame whose payload isn't exactly 8 bytes long, as the
+     *                        HTTP/2 protocol requires. The connection gets closed, with property $errCode set to
+     *                        SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR.
      *                        - A received frame can't be handled, e.g., when sending back a SETTINGS/PING
      *                        acknowledgement or a WINDOW_UPDATE frame fails, or when the payload of a gzip-compressed
      *                        DATA frame can't be decompressed.

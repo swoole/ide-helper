@@ -241,6 +241,10 @@ class Client
      * returned even when longer than the limit. The same error code is reported when the limit is reached without an
      * EOF marker found; before Swoole 6.1.11, only a warning saying "no package eof" was raised in that case.
      *
+     * Since Swoole 6.1.14, when "open_length_check" is enabled with a custom "package_length_func" callback and that
+     * callback closes the client, this method returns FALSE with property $errCode set to
+     * SWOOLE_ERROR_CLIENT_NO_CONNECTION.
+     *
      * @param int $size Maximum number of bytes to receive.
      * @param int $flag Receive flags. It can be a bitwise OR of class constants like Client::MSG_WAITALL or
      *                  Client::MSG_PEEK; a value of 1 is treated as Client::MSG_WAITALL (block until exactly $size

@@ -13,6 +13,9 @@ namespace Swoole\Redis;
  * maps, etc.). Everything else — ports, event callbacks, server options — works the same as in the parent class
  * \Swoole\Server.
  *
+ * Since Swoole 6.1.14, the server closes the connection when a request breaks the Redis protocol, e.g. when a count or
+ * length in it isn't a valid number, or when a string in it is shorter than the length announced for it.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  * @see \Swoole\Redis\Server::setHandler()
  * @see \Swoole\Redis\Server::format()

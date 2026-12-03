@@ -136,6 +136,10 @@ final class Server
      * responses, so none is sent to them), and a request whose chunked body grows beyond the "package_max_length"
      * setting is answered with a "413 Request Entity Too Large" response.
      *
+     * Since Swoole 6.1.14, a request whose header block doesn't hold a complete request line and headers (e.g., one
+     * that starts with an empty line, "\r\n\r\n") is answered with a "400 Bad Request" response instead of being
+     * passed to a request handler.
+     *
      * @return bool Returns TRUE once the server is stopped with method Server::shutdown(). Returns FALSE, with
      *              properties $errCode and $errMsg updated accordingly, in two cases:
      *              - Property $settings holds an invalid protocol setting (e.g., an unknown "package_length_type");

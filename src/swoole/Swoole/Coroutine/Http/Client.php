@@ -610,6 +610,10 @@ class Client
      * corresponding "open_websocket_ping_frame", "open_websocket_pong_frame", or "open_websocket_close_frame" setting
      * through method \Swoole\Coroutine\Http\Client::set().
      *
+     * Since Swoole 6.1.14, a compressed WebSocket message that would grow larger than setting "package_max_length" once
+     * decompressed is rejected: FALSE is returned, with function swoole_last_error() reporting
+     * SWOOLE_ERROR_PROTOCOL_ERROR and a warning written to Swoole's log. The connection stays open.
+     *
      * The return type of this method changed in Swoole 6.1.0:
      *   - before: public function recv(float $timeout = 0): Frame|bool
      *   - now:    public function recv(float $timeout = 0): Frame|bool|string

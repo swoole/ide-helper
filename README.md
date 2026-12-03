@@ -45,7 +45,7 @@ Since the package is only there to assist your IDE, it doesn't belong in product
 ### Choosing a version
 
 <!-- BEGIN: version-examples -->
-Releases of this package mirror Swoole releases: version `6.1.13` of this package documents Swoole `v6.1.13`. Note
+Releases of this package mirror Swoole releases: version `6.1.14` of this package documents Swoole `v6.1.14`. Note
 that this package's tags have no `v` prefix, while Swoole's do. For the most accurate results, use the release that
 matches the Swoole version you actually run. You can check your installed version with:
 
@@ -56,14 +56,14 @@ php --ri swoole | grep Version
 Then require the matching release, e.g.:
 
 ```bash
-composer require --dev swoole/ide-helper:~6.1.13
+composer require --dev swoole/ide-helper:~6.1.14
 ```
 
-The `~6.1.13` constraint installs the newest `6.1.x` release that is `6.1.13` or later, so you pick up documentation
+The `~6.1.14` constraint installs the newest `6.1.x` release that is `6.1.14` or later, so you pick up documentation
 fixes made in later patch releases while staying on the same minor line as your Swoole extension. To pin one exact
-release instead, drop the `~` (`swoole/ide-helper:6.1.13`).
+release instead, drop the `~` (`swoole/ide-helper:6.1.14`).
 
-Releases for the Swoole 6.1 line (currently `6.1.13`) are made from this package's `6.1.x` maintenance branch, while
+Releases for the Swoole 6.1 line (currently `6.1.14`) are made from this package's `6.1.x` maintenance branch, while
 the `master` branch tracks the latest Swoole minor line. To use the latest unreleased 6.1 stubs from the `6.1.x`
 branch instead:
 
@@ -209,7 +209,7 @@ works as listed):
 ## Contributing
 
 Bug reports and pull requests are welcome. If a stub doesn't match Swoole, please cite the relevant code in
-[swoole-src](https://github.com/swoole/swoole-src) at the matching release tag (e.g. `v6.1.13`). A few rules:
+[swoole-src](https://github.com/swoole/swoole-src) at the matching release tag (e.g. `v6.1.14`). A few rules:
 
 * Compare against swoole-src's actual C/C++ source. Don't use the `.stub.php` files shipped in swoole-src as a source;
   they aren't reliable for this work.
