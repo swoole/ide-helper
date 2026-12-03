@@ -17,6 +17,11 @@ namespace Swoole\WebSocket;
  * written to Swoole's log, and the connection stays open. This protects the server from small messages that expand to
  * a huge size when decompressed (a so-called "compression bomb").
  *
+ * Since Swoole 6.1.14, frames are passed to the "message" callback only once the handshake response has been sent.
+ * Before, a frame that a client sent while a "handshake" callback was still running (e.g., one that yields with
+ * \Swoole\Coroutine::sleep()) could reach the "message" callback even when the callback rejected the handshake
+ * afterwards.
+ *
  * @not-serializable Objects of this class cannot be serialized, unless PHP is compiled with Zend Thread Safety (ZTS)
  *                   enabled and Swoole is installed with the "--enable-swoole-thread" configuration option, in
  *                   which case they are serializable so that they can be handed over to worker threads.

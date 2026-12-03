@@ -834,6 +834,21 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
 
 /*
  * Runtime hook flags.
+ *
+ * Since Swoole 6.1.14, a failed write on a PHP stream hooked by one of the socket-related flags (SWOOLE_HOOK_TCP,
+ * SWOOLE_HOOK_UDP, SWOOLE_HOOK_UNIX, SWOOLE_HOOK_UDG, SWOOLE_HOOK_SSL, and SWOOLE_HOOK_TLS) skips the "Send of N bytes
+ * failed" notice when the stream asks for errors to be suppressed, like PHP's own sockets do. This matters mostly for
+ * MySQL connections made through mysqlnd (PDO MySQL or mysqli), which report a lost connection themselves: a query on
+ * a connection the server has dropped now fails with just the usual "MySQL server has gone away" error (code 2006),
+ * without a notice before it.
+ *
+ * Since Swoole 6.1.14, the "peer_fingerprint" SSL context option is honored on hooked encrypted streams (ssl:// and
+ * tls:// streams, and hooked TCP streams switched to encryption with function stream_socket_enable_crypto()), as it is
+ * on PHP's own SSL streams: when the server certificate doesn't match the fingerprint given (an MD5 or SHA-1 hash as a
+ * string, or an array mapping hash algorithm names to fingerprints), opening the connection or enabling encryption
+ * fails, with a "peer_fingerprint match failure" warning. Before, the option was ignored.
+ *
+ * @see https://www.php.net/manual/en/context.ssl.php PHP manual: SSL context options
  */
 define('SWOOLE_HOOK_TCP', 2); // 2^1
 define('SWOOLE_HOOK_UDP', 4); // 2^2
