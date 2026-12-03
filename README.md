@@ -122,7 +122,7 @@ instead, e.g. `composer require --dev swoole/ide-helper:~6.1.10`.
 
 Some Swoole features exist only when the extension is built with a particular configuration option. The stubs declare
 them unconditionally, so your IDE offers them even if your Swoole build doesn't include them; each one's docblock says
-what it needs. As of Swoole 6.2.5, the build options the stubs document are:
+what it needs. Since Swoole 6.2.0, the build options the stubs document are:
 
 * Interoperability with PHP's own sockets extension (`Swoole\Server::getSocket()`, `Swoole\Server\Port::getSocket()`,
   `Swoole\Client::getSocket()`, passing a `\Socket` object to `Swoole\Event::add()`, and the `$__ext_sockets_*`
@@ -185,7 +185,7 @@ Besides the standard PHPDoc tags, the stubs use a few conventions you'll see in 
 ## PHP configuration settings
 
 <!-- BEGIN: ini-directives -->
-Swoole's behavior can be tuned with the following ini directives (as of Swoole 6.2.5):
+Since Swoole 6.2.0, Swoole's behavior can be tuned with the following ini directives:
 
 | Directive                            | Type    | Default           | Where it can be set |
 |--------------------------------------|---------|-------------------|---------------------|

@@ -153,18 +153,21 @@ was blank, and don't reorder the checks so a fail-open one runs before check 1.
      stopped it; on its own, this check would wave an empty version through on `master`.)
    - `src/swoole/constants.php`'s `SWOOLE_VERSION`, `SWOOLE_MAJOR_VERSION`, `SWOOLE_MINOR_VERSION`, and
      `SWOOLE_RELEASE_VERSION` at HEAD actually match the target version.
-   - `README.md` at HEAD names the target version in both of its version-derived spots (see CLAUDE.md's "README
-     maintenance" section): the version-examples sentence and the ini directive list's "as of" note.
+   - `README.md` at HEAD names the target version in its version-examples sentence (see CLAUDE.md's "README
+     maintenance" section), and its two version-anchored lists don't claim a version newer than the target:
      ```bash
      TARGET_VERSION=6.1.0 # substitute the version you were given
      grep -nF "version \`${TARGET_VERSION}\` of this package documents Swoole \`v${TARGET_VERSION}\`" README.md
-     grep -nF "(as of Swoole ${TARGET_VERSION})" README.md
+     grep -nE "Since Swoole [0-9]+\.[0-9]+\.[0-9]+, (Swoole's behavior can be tuned|the build options)" README.md
      ```
-     Both must print a line. This is a hard stop, not a warning: the tag freezes `README.md` as it appears on GitHub
+     The first command must print a line. The second must print exactly two lines (the ini-directive list and the
+     build-option list), each naming a version no newer than the target; it's normally older, since those lead-ins
+     name the first release the list holds for, not the newest one (compare with `sort -V` if in doubt). Either
+     failing is a hard stop, not a warning: the tag freezes `README.md` as it appears on GitHub
      and Packagist for that release, and a stale version example can't be corrected without cutting another release,
-     whereas fixing it now is just a commit and a push. These checks fail closed on an empty version (the patterns
-     then no longer match the real text). Check only these version strings — validating the ini list itself against
-     swoole-src is `prepare-swoole-release`'s job, not this skill's. No special casing is needed on a maintenance
+     whereas fixing it now is just a commit and a push. The version-examples check fails closed on an empty version
+     (the pattern then no longer matches the real text). Check only these version strings — validating the lists
+     themselves against swoole-src is `prepare-swoole-release`'s job, not this skill's. No special casing is needed on a maintenance
      branch: its README should name its own line's version, which is exactly what `TARGET_VERSION` is there.
    - `CLAUDE.md`'s "Minimum supported PHP version on this branch" matches the minimum PHP version swoole-src itself
      enforces at the target tag (the `#error "require PHP version X.Y or later"` check in

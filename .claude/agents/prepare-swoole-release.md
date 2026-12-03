@@ -233,7 +233,10 @@ Follow CLAUDE.md's "README maintenance" section — re-read it fresh, like the s
      Drift that predates this release still needs fixing, which is why the diff alone isn't enough.
    Add, remove, or rename entries as needed; write a plain-language description for each new one by reading the code
    that consumes the directive (grep for the `SWOOLE_G(...)` field the entry binds to, not just the directive name);
-   re-check an existing description whenever the consuming code changed; and bump the "(as of Swoole X.Y.Z)" note.
+   re-check an existing description whenever the consuming code changed. The list's "Since Swoole X.Y.Z," lead-in
+   names the first release the list holds for (CLAUDE.md's "README maintenance"): leave it alone when the list needed
+   no change, set it to the target version when the list changed because swoole-src changed in this release, and
+   when fixing older drift set it to the first release where the corrected list holds.
 3. **Build options.** The same two passes over `config.m4`:
    - *Diff*: `git diff vCURRENT_VERSION vTARGET_VERSION -- config.m4`, looking for added, removed, or renamed
      `PHP_ARG_ENABLE([...])`/`PHP_ARG_WITH([...])` declarations, and for changes in what an existing option defines
@@ -243,8 +246,8 @@ Follow CLAUDE.md's "README maintenance" section — re-read it fresh, like the s
      PHP-visible symbol or behavior it gates, if anything. Then grep `src/swoole/` for every `--enable-*`/`--with-*`
      string the stubs name, and confirm each one still exists at the target tag and is on README's "Features that
      depend on build options" list with an accurate description of what it gates. That list is complete, not
-     illustrative — every option the stubs document must be on it — and its "As of Swoole X.Y.Z" lead-in must be
-     bumped to the target version.
+     illustrative — every option the stubs document must be on it. Its "Since Swoole X.Y.Z," lead-in follows the
+     same rule as the ini list's: never bump it just because a release happened.
    Then act on what you found. *Removed option*: read the source to tell whether what it gated is now always built in or
    gone entirely, rewrite every stub docblock that named it to record the history ("since Swoole X.Y.Z, ..."), drop it
    from the README list, and leave a short note in that section saying so (see the OpenSSL note there for the pattern).

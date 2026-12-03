@@ -243,20 +243,22 @@ branch supports, so they go stale on a release unless re-checked. The largest ar
 - **PHP configuration settings** (inside the `ini-directives` markers): must match the `PHP_INI_BEGIN()` …
   `PHP_INI_END()` block in `ext-src/php_swoole.cc` at that release's tag — every directive listed (none extra, none
   missing), with its real type, default, and where it can be set (`PHP_INI_ALL` = anywhere; `PHP_INI_SYSTEM` =
-  `php.ini` only), and the "(as of Swoole X.Y.Z)" note naming the version it was verified against. Describe each
+  `php.ini` only), and the "Since Swoole X.Y.Z," lead-in naming the first release from which the list, as written,
+  is accurate (the same rule as version-anchored prose in the stubs). Describe each
   directive in plain language for a PHP developer, like a stub docblock; don't state a default you can't trace to
   source. On a release, diff that block between the previous and new tags as well as comparing the whole list, so a
-  changed default or mode isn't missed.
+  changed default or mode isn't missed. Move the "Since" version only when the list has to change: to the new
+  release when swoole-src changed in it, or to the first release where the corrected list holds when fixing drift.
 - **Minimum PHP version** (inside the `php-requirements` markers, plus the "valid PHP X.Y syntax" bullet and the
   `phplint` image in "Contributing"): must match "Minimum supported PHP version on this branch" in "Commands" above,
   including the pointer telling users on an older PHP version which release line of this package to use instead.
-- **Build options** ("Features that depend on build options"): a complete, version-anchored list ("As of Swoole
-  X.Y.Z, the build options the stubs document are: ...") of every `--enable-*`/`--with-*` configure option from
+- **Build options** ("Features that depend on build options"): a complete, version-anchored list ("Since Swoole
+  X.Y.Z, the build options the stubs document are: ...", anchored the same way as the ini list above) of every `--enable-*`/`--with-*` configure option from
   swoole-src's `config.m4` that the stubs name, each with what it gates in PHP terms. On a release, diff `config.m4`
   between the previous and new tags and re-verify the whole list against the new tag: add an option that newly gates
   something the stubs document, drop or rename one that swoole-src dropped or renamed (leaving a short note that the
   feature is now always built in, or gone, since the version that changed it — see the OpenSSL note there), fix a
-  description that no longer matches what the option gates, and bump the "As of" version. Pure compiler/debug flags
+  description that no longer matches what the option gates, and move the "Since" version only if the list changed. Pure compiler/debug flags
   that gate nothing PHP-visible stay off the list. A dropped or renamed option also means rewriting every stub
   docblock that names it. An option that only compiles a copy of a standard PHP extension into Swoole under its
   original names (`--enable-swoole-ftp`, `--with-swoole-ssh2`) gets a README bullet saying so and noting any
