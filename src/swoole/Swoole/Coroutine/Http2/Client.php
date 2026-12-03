@@ -40,15 +40,15 @@ class Client
     public string $errMsg = '';
 
     /**
-     * Unused. The property is declared for backward compatibility but, as of Swoole 6.2.5, is never updated by
-     * Swoole; it always stays -1. Use property $socket to access the underlying connection instead.
+     * Unused. The property is declared for backward compatibility but is never updated by Swoole; since Swoole 4.2.10,
+     * it always stays -1. Use property $socket to access the underlying connection instead.
      *
      * @see \Swoole\Coroutine\Http2\Client::$socket
      */
     public int $sock = -1;
 
     /**
-     * Unused. The property is declared for backward compatibility but, as of Swoole 6.2.5, is never updated by
+     * Unused. The property is declared for backward compatibility but, since Swoole 4.4.0, is never updated by
      * Swoole; it always stays 0.
      */
     public int $type = 0;

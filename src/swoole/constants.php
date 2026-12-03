@@ -359,9 +359,9 @@ define('SWOOLE_TRACE_CO_SQLITE', 34359738368); // 2^35; @since 5.1.2
 define('SWOOLE_TRACE_CO_FIREBIRD', 68719476736); // 2^36; @since 6.2.0
 /*
  * Trace log type for the coroutine-friendly copy of the ssh2 extension that Swoole compiles in when installed with
- * the "--with-swoole-ssh2" configuration option. The constant itself is defined in every build. As of Swoole 6.2.5,
- * however, no Swoole code emits trace logs of this type yet, not even in a build with that option, so enabling it
- * through setting "trace_flags" has no visible effect.
+ * the "--with-swoole-ssh2" configuration option. The constant itself is defined in every build. Since Swoole 6.2.0,
+ * when it was added, however, no Swoole code emits trace logs of this type yet, not even in a build with that option,
+ * so enabling it through setting "trace_flags" has no visible effect.
  *
  * @since 6.2.0
  */
@@ -1385,7 +1385,7 @@ define('SWOOLE_TIMER_MAX_SEC', (float) SWOOLE_TIMER_MAX_MS / 1000);
 define('SWOOLE_SSL', 512); // 2^9
 /*
  * SSL/TLS method constants. Each one names an OpenSSL connection method (a protocol version, optionally restricted to
- * the client or server side). As of Swoole 6.2.5, these constants are still defined but not read by any Swoole
+ * the client or server side). Since Swoole 4.5.4, these constants are still defined but not read by any Swoole
  * setting or method; to restrict which protocol versions are allowed, use the SWOOLE_SSL_* constants below with
  * setting "ssl_protocols" instead.
  *
