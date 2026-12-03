@@ -614,6 +614,10 @@ class Response
      * Like method Response::push(), this method works only when the connection has been upgraded to the WebSocket
      * protocol using method Response::upgrade().
      *
+     * Since Swoole 6.2.7, a compressed message that would grow larger than setting "package_max_length" once
+     * decompressed is rejected: FALSE is returned, with function swoole_last_error() reporting
+     * SWOOLE_ERROR_PROTOCOL_ERROR and a warning written to Swoole's log.
+     *
      * @param float $timeout Timeout in seconds. -1 means never timeout; 0 means to use the default value of option "socket_read_timeout".
      * @return Frame|string|false
      *                            Returns a \Swoole\WebSocket\Frame object when succeeds.

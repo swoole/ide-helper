@@ -234,6 +234,10 @@ class Client
      * underlying implementation uses 65535 when the argument is omitted; the default value declared here reflects the
      * actual behavior. Also, unless flag Client::MSG_WAITALL is given, a $size greater than 65535 is lowered to 65535.
      *
+     * Since Swoole 6.2.7, when "open_length_check" is enabled with a custom "package_length_func" callback and that
+     * callback closes the client, this method returns FALSE with property $errCode set to
+     * SWOOLE_ERROR_CLIENT_NO_CONNECTION.
+     *
      * @param int $size Maximum number of bytes to receive.
      * @param int $flag Receive flags. It can be a bitwise OR of class constants like Client::MSG_WAITALL or
      *                  Client::MSG_PEEK; a value of 1 is treated as Client::MSG_WAITALL (block until exactly $size

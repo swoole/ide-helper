@@ -9,13 +9,13 @@ declare(strict_types=1);
  * source code (it kept reporting 60103, the value from Swoole 6.1.3), and Swoole 6.1.5 corrected it straight to
  * 60105. Keep this in mind when comparing against SWOOLE_VERSION_ID to detect Swoole 6.1.4.
  *
- * @see https://github.com/swoole/swoole-src/blob/v6.2.6/include/swoole_version.h#L26
+ * @see https://github.com/swoole/swoole-src/blob/v6.2.7/include/swoole_version.h#L26
  */
-define('SWOOLE_VERSION', '6.2.6');
-define('SWOOLE_VERSION_ID', 60206);
+define('SWOOLE_VERSION', '6.2.7');
+define('SWOOLE_VERSION_ID', 60207);
 define('SWOOLE_MAJOR_VERSION', 6);
 define('SWOOLE_MINOR_VERSION', 2);
-define('SWOOLE_RELEASE_VERSION', 6);
+define('SWOOLE_RELEASE_VERSION', 7);
 define('SWOOLE_EXTRA_VERSION', '');
 
 /*
@@ -155,7 +155,7 @@ define('SWOOLE_STRERROR_SWOOLE', 9);
  * @see swoole_last_error()
  * @see swoole_strerror()
  * @see SWOOLE_STRERROR_SWOOLE
- * @see https://github.com/swoole/swoole-src/blob/v6.2.6/include/swoole_error.h#L23
+ * @see https://github.com/swoole/swoole-src/blob/v6.2.7/include/swoole_error.h#L23
  */
 // Common errors.
 define('SWOOLE_ERROR_MALLOC_FAIL', 501);
@@ -860,6 +860,19 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  * FALSE (before 6.2.4, it kept waiting, and a timeout was reported as 0 bytes written together with a "Send of N
  * bytes failed" notice). A read that times out fails as well, with fread() returning FALSE instead of an empty
  * string as before 6.2.4. In neither case is the stream marked as having reached its end.
+ *
+ * Since Swoole 6.2.7, a failed write on such a stream skips the "Send of N bytes failed" notice when the stream asks
+ * for errors to be suppressed, like PHP's own sockets do. This matters mostly for MySQL connections made through
+ * mysqlnd (PDO MySQL or mysqli), which report a lost connection themselves: a query on a connection the server has
+ * dropped now fails with just the usual "MySQL server has gone away" error (code 2006), without a notice before it.
+ *
+ * Since Swoole 6.2.7, the "peer_fingerprint" SSL context option is honored on hooked encrypted streams (ssl:// and
+ * tls:// streams, and hooked TCP streams switched to encryption with function stream_socket_enable_crypto()), as it is
+ * on PHP's own SSL streams: when the server certificate doesn't match the fingerprint given (an MD5 or SHA-1 hash as a
+ * string, or an array mapping hash algorithm names to fingerprints), opening the connection or enabling encryption
+ * fails, with a "peer_fingerprint match failure" warning. Before, the option was ignored.
+ *
+ * @see https://www.php.net/manual/en/context.ssl.php PHP manual: SSL context options
  */
 define('SWOOLE_HOOK_TCP', 2); // 2^1
 define('SWOOLE_HOOK_UDP', 4); // 2^2

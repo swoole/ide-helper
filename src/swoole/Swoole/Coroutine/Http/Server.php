@@ -155,6 +155,10 @@ final class Server
      * server is stopped with method Server::shutdown(), or until an unrecoverable error happens while accepting
      * connections. Each incoming connection is handled in a new coroutine.
      *
+     * Since Swoole 6.2.7, a request whose header block doesn't hold a complete request line and headers (e.g., one
+     * that starts with an empty line, "\r\n\r\n") is answered with a "400 Bad Request" response instead of being
+     * passed to a request handler.
+     *
      * @return bool Returns TRUE once the server is stopped with method Server::shutdown(). Returns FALSE, with
      *              properties $errCode and $errMsg updated accordingly, in two cases:
      *              - Property $settings holds an invalid protocol setting (e.g., an unknown "package_length_type");
