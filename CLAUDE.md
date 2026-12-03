@@ -11,6 +11,26 @@ to give IDEs (PhpStorm, VS Code, etc.) accurate autocompletion, type hints, and 
 classes/functions/constants that are actually implemented in C by the Swoole extension (and, for one subtree, in the
 companion `swoole/library` PHP package).
 
+## Branches and release lines
+
+Each Swoole minor line is documented on its own branch, and this project's releases mirror Swoole's version numbers
+(release `X.Y.Z` of this package documents Swoole `vX.Y.Z`):
+
+- `master` — the newest Swoole minor line, currently **6.3.x** (Swoole 6.3).
+- `6.2.x` — the Swoole 6.2 line.
+- `6.1.x` — the Swoole 6.1 line.
+
+Older lines (`5.1.x`, `5.0.x`, `4.8.x`, …) have branches of their own too. A release `X.Y.Z` is always prepared,
+committed, and tagged on the branch that owns `X.Y` — `X.Y.x` if that branch exists, otherwise `master` — never on
+another branch, even when two branches happen to hold the same stubs (right after a branch is cut, for instance).
+When `master` moves on to a new minor line, cut the old line off as an `X.Y.x` branch from `master` first, then
+prepare the new minor on `master`.
+
+Changes that aren't tied to one Swoole version (this file, `.claude/` agents and skills, CI workflows, coding-style
+config) are made on `master` and then ported to the maintained branches. When porting, keep each branch's own
+values — its minimum supported PHP version, its Swoole version, and the README parts derived from them — rather
+than copying `master`'s.
+
 There are two distinct kinds of source under `src/`, and they are maintained very differently:
 
 - `src/swoole/` — pure stubs for the Swoole C extension. Every class/method/function here mirrors a symbol exported
@@ -39,7 +59,7 @@ build time — the `#if PHP_VERSION_ID < 80200` / `#error "require PHP version 8
 `ext-src/php_swoole_private.h` at the swoole-src tag this branch supports (`package.xml`'s `<min>` should agree).
 Everything below that depends on it must match it: the oldest entry of the PHP matrix in
 `.github/workflows/syntax_checks.yml`, the image of the syntax-check command below, the "Inline declarations"
-convention, and the README parts listed under "README maintenance". Maintenance branches keep their own value (e.g.
+convention, and the README parts listed under "README maintenance". Other branches keep their own value (e.g.
 `6.1.x` supports PHP 8.1, since Swoole 6.1 does), so never copy this value across branches.
 
 Check coding style (dry run, matches CI):
@@ -212,7 +232,7 @@ largest are wrapped in HTML comment markers (`<!-- BEGIN: version-examples -->` 
 - **Version examples** (inside the `version-examples` markers, e.g. "version `X.Y.Z` of this package documents
   Swoole `vX.Y.Z`", `composer require --dev swoole/ide-helper:~X.Y.Z`, "currently `X.Y.x`"; plus the `vX.Y.Z` tag
   example in the "Contributing" section): must name the version the current branch supports (`SWOOLE_VERSION` in
-  `src/swoole/constants.php`). On a maintenance branch (e.g. `6.1.x`), that's the branch's own line, not master's.
+  `src/swoole/constants.php`). On a maintenance branch (e.g. `6.2.x` or `6.1.x`), that's the branch's own line, not master's.
 - **PHP configuration settings** (inside the `ini-directives` markers): must match the `PHP_INI_BEGIN()` …
   `PHP_INI_END()` block in `ext-src/php_swoole.cc` at that release's tag — every directive listed (none extra, none
   missing), with its real type, default, and where it can be set (`PHP_INI_ALL` = anywhere; `PHP_INI_SYSTEM` =

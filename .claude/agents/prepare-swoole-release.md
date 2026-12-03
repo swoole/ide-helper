@@ -34,16 +34,18 @@ only channel is to stop and return a report. So if the invocation didn't include
 abort immediately and report that a target version is required, so you can be re-invoked with one. The same applies
 to every abort below.
 
-Four hard constraints apply, and you must verify all of them before doing any real work:
+Five hard constraints apply, and you must verify all of them before doing any real work:
 
 1. **The working tree must be clean.** You make sweeping file changes and finish with a commit, so any unrelated
    work already in progress would get swept into the release commit. Run `git status --porcelain` first; if it
    reports anything, abort and report what's uncommitted rather than committing on top of it.
 
 2. **The target version must be newer than the version this project currently supports.** Determine the current
-   version from this repo's own git tags — they mirror Swoole's version numbers (e.g. `6.0.2`). Run:
+   version from this repo's own git tags — they mirror Swoole's version numbers (e.g. `6.0.2`) — counting only the
+   tags reachable from the current branch, since other branches carry other release lines (see CLAUDE.md's "Branches
+   and release lines"; the newest tag in the whole repository may belong to a different line). Run:
      ```
-     git tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1
+     git tag --merged HEAD --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1
      ```
    Cross-check this against `src/swoole/constants.php`'s `SWOOLE_VERSION` define, and against the most recent
    "updates for Swoole X.Y.Z"-style commit in `git log --oneline`. All three should agree; if they don't, investigate
@@ -69,7 +71,21 @@ Four hard constraints apply, and you must verify all of them before doing any re
    **This is a hard prerequisite.** If no matching released version is found in `swoole/library`, stop immediately,
    return a clear error message identifying the missing version, and do not modify any files or proceed further.
 
-If any of these four constraints fails, explain clearly why (working-tree state, current version, requested version,
+5. **The current branch must own the target version's minor line** (CLAUDE.md's "Branches and release lines"). A
+   release `X.Y.Z` is prepared on branch `X.Y.x` when that branch exists, and on `master` only when it doesn't:
+     ```
+     git rev-parse --abbrev-ref HEAD
+     git ls-remote --heads origin "refs/heads/6.1.x"   # substitute the target's X.Y for 6.1
+     ```
+   If `git ls-remote` prints a line, the current branch must be that `X.Y.x` branch; if it prints nothing, the current
+   branch must be `master`. Otherwise stop and report which branch the release belongs on, and never switch branches
+   yourself. This catches what the other constraints miss: right after a branch is cut, `master` and the new `X.Y.x`
+   branch hold the same stubs, so a patch release for the older line would pass every other check on `master`. When
+   the target starts a new minor line on `master` (e.g. 6.3.0 after 6.2.x), the line it replaces should already have
+   a branch of its own; if no `X.Y.x` branch exists on `origin` for the *current* version's minor, flag that in your
+   report.
+
+If any of these five constraints fails, explain clearly why (working-tree state, current version, requested version,
 and what you found on swoole-src / swoole/library) and stop. Do not modify any files.
 
 # Step 1: get the two Swoole revisions to diff, cheaply

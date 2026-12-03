@@ -7,8 +7,8 @@ description: >
   and pushes a git tag, and publishes a live GitHub release — so only run it once the corresponding stub changes have
   already been prepared (e.g. via the prepare-swoole-release agent, including README.md's version-derived parts per
   CLAUDE.md's "README maintenance" section) and are committed on the branch that owns that
-  release line (mainline releases from `master`, patch releases for an older line from that line's own branch, e.g.
-  `6.1.x`). It never marks a release as a pre-release, and never marks it as this project's "latest" release. This
+  release line (see CLAUDE.md's "Branches and release lines": the newest minor line from `master`, older lines
+  from their own `X.Y.x` branch, e.g. `6.2.x` or `6.1.x`). It never marks a release as a pre-release, and never marks it as this project's "latest" release. This
   is for project maintainers
   only, not regular contributors — publishing a release is a maintainer decision, and doing so typically requires
   push/release permissions on the repository that regular contributors don't have anyway.
@@ -129,9 +129,9 @@ was blank, and don't reorder the checks so a fail-open one runs before check 1.
 3. **The repository must actually be in the state this version claims to be.** Confirm:
    - The working tree is clean (`git status --short` is empty).
    - The current branch matches its `origin` counterpart exactly — neither behind nor ahead. This project cuts
-     releases from whichever branch owns that release line — mainline releases from `master`, patch releases for an
-     older line from that line's own branch (e.g. `6.1.x`, `5.1.x`) — so check the branch you're actually on rather
-     than assuming it's `master`:
+     releases from whichever branch owns that release line — the newest minor line from `master`, older lines from
+     their own `X.Y.x` branch (e.g. `6.2.x`, `6.1.x`) — so check the branch you're actually on rather than assuming
+     it's `master`:
      ```bash
      BRANCH=$(git rev-parse --abbrev-ref HEAD)
      git fetch origin "${BRANCH}"
@@ -139,6 +139,18 @@ was blank, and don't reorder the checks so a fail-open one runs before check 1.
      ```
      Both counts must be `0`. If local is ahead, the tag would point at commits `origin/${BRANCH}` doesn't have yet —
      stop and tell the user to push first. If local is behind, stop and tell the user to pull first.
+   - The current branch owns the target version's minor line (CLAUDE.md's "Branches and release lines"). A release
+     `X.Y.Z` belongs on branch `X.Y.x` when that branch exists, and on `master` only when it doesn't:
+     ```bash
+     TARGET_VERSION=6.1.0 # substitute the version you were given
+     git rev-parse --abbrev-ref HEAD
+     git ls-remote --heads origin "refs/heads/${TARGET_VERSION%.*}.x"
+     ```
+     If `git ls-remote` prints a line, branch `X.Y.x` exists and the current branch must be it. If it prints nothing,
+     the current branch must be `master`. Anything else is a hard stop: say which branch the release belongs on.
+     This matters most right after a branch is cut, when `master` and the new `X.Y.x` branch still hold the same
+     stubs and every other check here would pass on either one. (An empty version can't reach this check, since check 1 already
+     stopped it; on its own, this check would wave an empty version through on `master`.)
    - `src/swoole/constants.php`'s `SWOOLE_VERSION`, `SWOOLE_MAJOR_VERSION`, `SWOOLE_MINOR_VERSION`, and
      `SWOOLE_RELEASE_VERSION` at HEAD actually match the target version.
    - `README.md` at HEAD names the target version in both of its version-derived spots (see CLAUDE.md's "README
