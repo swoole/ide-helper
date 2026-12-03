@@ -1295,7 +1295,7 @@ define('SWOOLE_TIMER_MAX_SEC', (float) SWOOLE_TIMER_MAX_MS / 1000);
 define('SWOOLE_SSL', 512); // 2^9
 /*
  * SSL/TLS method constants. Each one names an OpenSSL connection method (a protocol version, optionally restricted to
- * the client or server side). As of Swoole 6.1.13, these constants are still defined but not read by any Swoole
+ * the client or server side). Since Swoole 4.5.4, these constants are still defined but not read by any Swoole
  * setting or method; to restrict which protocol versions are allowed, use the SWOOLE_SSL_* constants below with
  * setting "ssl_protocols" instead.
  *

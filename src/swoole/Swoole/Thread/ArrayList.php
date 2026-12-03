@@ -28,8 +28,8 @@ namespace Swoole\Thread;
 final class ArrayList implements \ArrayAccess, \Countable
 {
     /**
-     * Although Swoole declares this property (as a read-only property), as of Swoole 6.1.13 it is never assigned
-     * anywhere in the Swoole source code, so it always holds its default value of 0.
+     * Although Swoole declares this property (as a read-only property), it has never been assigned anywhere in the
+     * Swoole source code since the class was added in Swoole 6.0.0, so it always holds its default value of 0.
      *
      * @readonly
      */
