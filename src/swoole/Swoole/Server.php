@@ -466,8 +466,8 @@ class Server
      * @return bool Returns true on success, or false on failure.
      * @see \Swoole\Server\Port::on()
      * @see \Swoole\Server::getCallback()
-     * @see https://github.com/swoole/swoole-src/blob/v6.2.5/ext-src/swoole_server.cc#L50
-     * @see https://github.com/swoole/swoole-src/blob/v6.2.5/ext-src/swoole_server_port.cc#L33
+     * @see https://github.com/swoole/swoole-src/blob/v6.2.6/ext-src/swoole_server.cc#L50
+     * @see https://github.com/swoole/swoole-src/blob/v6.2.6/ext-src/swoole_server_port.cc#L33
      */
     public function on(string $event_name, callable $callback): bool
     {
@@ -777,25 +777,47 @@ class Server
      * event worker processes.
      *
      * What decides how this method waits is simply whether it's called inside a coroutine:
-     *   - Called inside a coroutine, it works exactly the same as method \Swoole\Server::taskCo(): only the calling
-     *     coroutine is suspended while waiting for the task results, and the other coroutines of the process keep
-     *     running.
+     *   - Called inside a coroutine, it's handed over to method \Swoole\Server::taskCo(): only the calling coroutine
+     *     is suspended while waiting for the task results, and the other coroutines of the process keep running. The
+     *     one difference from calling method taskCo() directly is that tasks still unfinished when the timeout is
+     *     exceeded are left out of the returned array, instead of being reported as false.
      *   - Called outside of a coroutine, the whole event worker process is blocked until the results arrive or the
      *     timeout is exceeded.
      *
      * (Before Swoole 4.8.12 and 5.0.1, this method didn't support coroutine at all; back then, method
      * \Swoole\Server::taskCo() had to be used instead when coroutine support was needed.)
      *
-     * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023.
+     * How the results are keyed depends on the keys of the $tasks array. The array passed in is never modified.
+     *   - Inside a coroutine, the tasks are dispatched in the order they appear in the array, and the results are
+     *     keyed by position (0, 1, 2, ...), whatever keys the $tasks array uses (see method taskCo()).
+     *   - Outside of a coroutine, when the keys of the $tasks array are exactly the integers 0 to count($tasks) - 1 (in
+     *     any order), $results[$i] is the result of $tasks[$i]. Otherwise (e.g., string keys, or integer keys with
+     *     gaps), the tasks are taken in the order they appear in the array, and the results are keyed by position (0,
+     *     1, 2, ...). Since Swoole 6.2.6, this is how such arrays are handled; before, passing an array with other
+     *     keys (e.g., an associative array) could crash the worker process.
+     *
+     * Since Swoole 6.2.6, an empty $tasks array makes this method return false right away, with function
+     * swoole_last_error() returning SWOOLE_ERROR_TASK_DISPATCH_FAIL (this was already the case inside a coroutine,
+     * through method taskCo()).
+     *
+     * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023 (with more tasks, a warning is
+     *                       raised and false is returned). Must not be empty.
      * @param float $timeout The maximum waiting time (in seconds) for the task results. If the timeout is exceeded, results of unfinished tasks will be discarded.
-     * @return mixed[]|false Return an array of task results, or false on failure. For details, please check the pseudocode included in this method.
+     * @return mixed[]|false Return an array of task results, or false on failure (e.g., the $tasks array is empty or has
+     *                       too many tasks). For details, please check the pseudocode included in this method.
      * @see \Swoole\Server::taskCo()
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
      */
     public function taskWaitMulti(array $tasks, float $timeout = 0.5): array|false
     {
         if (Coroutine::getCid() !== -1) { // Called inside a coroutine (supported since Swoole 4.8.12 and 5.0.1).
+            // Handed over to method taskCo(), except that unfinished tasks are left out of the results on timeout.
             return $this->taskCo($tasks, $timeout);
+        }
+
+        if (empty($tasks)) { // Since Swoole 6.2.6.
+            // swoole_last_error() now returns SWOOLE_ERROR_TASK_DISPATCH_FAIL.
+            return false;
         }
 
         // Now, the server dispatches tasks to task worker processes and waits for the results.
@@ -837,12 +859,26 @@ class Server
      * ```
      *
      * Only the calling coroutine is suspended while waiting for the task results; the other coroutines of the process
-     * keep running. Method \Swoole\Server::taskWaitMulti() works exactly the same as this method when it, too, is
-     * called inside a coroutine (supported since Swoole 4.8.12 and 5.0.1).
+     * keep running. Method \Swoole\Server::taskWaitMulti() is handed over to this method when it, too, is called
+     * inside a coroutine (supported since Swoole 4.8.12 and 5.0.1).
      *
-     * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023.
+     * The tasks are dispatched in the order they appear in the $tasks array, and the results are keyed by position (0,
+     * 1, 2, ...), whatever keys the $tasks array uses; e.g., passing ['a' => 'foo', 'b' => 'bar'] returns the result
+     * of task 'foo' at index 0 and that of task 'bar' at index 1. The array passed in is never modified.
+     *
+     * Since Swoole 6.2.6, when only some of the tasks can't be dispatched (e.g., a large task whose data can't be
+     * written to a temporary file under option \Swoole\Constant::OPTION_TASK_TMPDIR), those tasks get false in the
+     * returned array, and this method still waits for the results of the other tasks. Before, such a failure could
+     * make this method return before all the other tasks had finished, leaving their results out, and the results of
+     * tasks near the end of the $tasks array could be dropped with a warning.
+     *
+     * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023 (with more tasks, a warning is
+     *                       raised and false is returned). Must not be empty: an empty array makes this method return
+     *                       false, with function swoole_last_error() returning SWOOLE_ERROR_TASK_DISPATCH_FAIL.
      * @param float $timeout The maximum waiting time (in seconds) for the task results. If the timeout is exceeded, results of unfinished tasks will be discarded.
-     * @return mixed[]|false Return an array of task results, or false on failure. For details, please check the pseudocode included in this method.
+     * @return mixed[]|false Return an array of task results, or false on failure (e.g., the $tasks array is empty or has
+     *                       too many tasks, or none of the tasks could be dispatched). For details, please check the
+     *                       pseudocode included in this method.
      * @see \Swoole\Server::taskWaitMulti()
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
      */
@@ -1007,7 +1043,7 @@ class Server
      * @see \Swoole\Server::protect()
      * @see \Swoole\Constant::OPTION_HEARTBEAT_IDLE_TIME
      * @see \Swoole\Constant::OPTION_HEARTBEAT_CHECK_INTERVAL
-     * @see https://github.com/swoole/swoole-src/blob/v6.2.5/ext-src/swoole_server.cc#L3085 The actual default value of parameter $ifCloseConnection
+     * @see https://github.com/swoole/swoole-src/blob/v6.2.6/ext-src/swoole_server.cc#L3085 The actual default value of parameter $ifCloseConnection
      */
     public function heartbeat(bool $ifCloseConnection = false): array|false
     {
@@ -1276,7 +1312,10 @@ class Server
      *               - concurrency: Number of requests being processed at the moment.
      *               - session_round: Internal counter used to generate session IDs.
      *               - min_fd: The smallest file descriptor among current active connections.
-     *               - max_fd: The largest file descriptor among current active connections.
+     *               - max_fd: The largest file descriptor among current active connections. In SWOOLE_BASE mode, each
+     *               worker process keeps its own connections, so since Swoole 6.2.6 keys min_fd and max_fd report
+     *               the range of the current worker process's connections (before, all worker processes shared one
+     *               range, which could be wrong for any given worker process).
      *               - coroutine_num: Number of active coroutines in the current process.
      *               - coroutine_peek_num: Peak number of coroutines in the current process.
      *               When called in a worker process, keys worker_request_count, worker_response_count,

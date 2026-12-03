@@ -249,7 +249,9 @@ class Client
      *                        - No complete frame is received within the given timeout, or reading from the socket fails
      *                        (e.g., because the server closed the connection).
      *                        - A GOAWAY frame is received. The connection gets closed, and properties $errCode, $errMsg
-     *                        and $serverLastStreamId are updated based on the content of the frame.
+     *                        and $serverLastStreamId are updated based on the content of the frame. Since Swoole 6.2.6,
+     *                        a GOAWAY frame too short to be valid closes the connection too, with property $errCode set
+     *                        to SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR and $serverLastStreamId left unchanged.
      *                        - A received frame can't be handled, e.g., when sending back a SETTINGS/PING
      *                        acknowledgement or a WINDOW_UPDATE frame fails, or when the payload of a gzip-compressed
      *                        DATA frame can't be decompressed.

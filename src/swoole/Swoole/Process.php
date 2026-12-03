@@ -656,6 +656,10 @@ class Process
      * before 6.2.5, the child still counted the parent's handlers as registered even though they were never called
      * there, which could make method \Swoole\Coroutine\System::waitSignal() fail in the child.
      *
+     * Before Swoole 6.2.6, in a build with thread support, handlers registered from the main thread could crash the
+     * whole process when another thread ended, or when a user process of a server running in SWOOLE_THREAD mode
+     * started.
+     *
      * @param int $signal_no The signal number, e.g., SIGTERM, SIGUSR1, or SIGCHLD.
      * @param callable|int|null $callback The callback function, called with the signal number as its only argument
      *                                    when the signal arrives. When null is passed, the handler registered before

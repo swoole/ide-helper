@@ -591,8 +591,16 @@ class Socket
      * through method \Swoole\Process::exportSocket(), on the other hand, is a duplicate of the process's pipe file
      * descriptor, so closing it does NOT close the pipe itself.
      *
-     * @return bool Returns TRUE if the socket was closed; FALSE if it was already closed (with property $errCode set
-     *              to EBADF).
+     * If other coroutines are waiting on the socket (e.g., blocked in a recv() or accept() call), their operations are
+     * canceled first (they fail and return FALSE). Since Swoole 6.2.6, the socket is then closed as soon as those
+     * coroutines have left it. Before, it was only marked for closing: any further operation on it failed, but it
+     * wasn't actually closed until the socket object itself was destroyed.
+     *
+     * Since Swoole 6.2.6, the underlying file descriptor is released as soon as the socket is closed: a listening
+     * socket frees its port right away (so it can be listened on again), and a socket bound to a Unix socket file
+     * removes that file. Before, the file descriptor was kept open until the socket object itself was destroyed.
+     *
+     * @return bool Always returns TRUE, including when the socket was already closed.
      * @see \Swoole\Coroutine\Client::exportSocket()
      * @see \Swoole\Process::exportSocket()
      */

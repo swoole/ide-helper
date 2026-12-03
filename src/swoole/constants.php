@@ -9,13 +9,13 @@ declare(strict_types=1);
  * source code (it kept reporting 60103, the value from Swoole 6.1.3), and Swoole 6.1.5 corrected it straight to
  * 60105. Keep this in mind when comparing against SWOOLE_VERSION_ID to detect Swoole 6.1.4.
  *
- * @see https://github.com/swoole/swoole-src/blob/v6.2.5/include/swoole_version.h#L26
+ * @see https://github.com/swoole/swoole-src/blob/v6.2.6/include/swoole_version.h#L26
  */
-define('SWOOLE_VERSION', '6.2.5');
-define('SWOOLE_VERSION_ID', 60205);
+define('SWOOLE_VERSION', '6.2.6');
+define('SWOOLE_VERSION_ID', 60206);
 define('SWOOLE_MAJOR_VERSION', 6);
 define('SWOOLE_MINOR_VERSION', 2);
-define('SWOOLE_RELEASE_VERSION', 5);
+define('SWOOLE_RELEASE_VERSION', 6);
 define('SWOOLE_EXTRA_VERSION', '');
 
 /*
@@ -155,7 +155,7 @@ define('SWOOLE_STRERROR_SWOOLE', 9);
  * @see swoole_last_error()
  * @see swoole_strerror()
  * @see SWOOLE_STRERROR_SWOOLE
- * @see https://github.com/swoole/swoole-src/blob/v6.2.5/include/swoole_error.h#L23
+ * @see https://github.com/swoole/swoole-src/blob/v6.2.6/include/swoole_error.h#L23
  */
 // Common errors.
 define('SWOOLE_ERROR_MALLOC_FAIL', 501);
