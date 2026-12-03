@@ -123,7 +123,7 @@ the release line matching it instead; the `master` branch's README describes the
 
 Some Swoole features exist only when the extension is built with a particular configuration option. The stubs declare
 them unconditionally, so your IDE offers them even if your Swoole build doesn't include them; each one's docblock says
-what it needs. As of Swoole 6.1.13, the build options the stubs document are:
+what it needs. Since Swoole 6.1.0, the build options the stubs document are:
 
 * SSL/TLS support (the `SWOOLE_SSL` socket flag, the `SWOOLE_SSL_*` and `SWOOLE_SSLv*`/`SWOOLE_TLSv*` constants, the
   `ssl_*` settings, and methods such as `Swoole\Coroutine\Client::enableSSL()`): `--enable-openssl`, or
@@ -172,7 +172,7 @@ Besides the standard PHPDoc tags, the stubs use a few conventions you'll see in 
 ## PHP configuration settings
 
 <!-- BEGIN: ini-directives -->
-Swoole's behavior can be tuned with the following ini directives (as of Swoole 6.1.13):
+Since Swoole 6.1.2, Swoole's behavior can be tuned with the following ini directives:
 
 | Directive                            | Type    | Default           | Where it can be set |
 |--------------------------------------|---------|-------------------|---------------------|
