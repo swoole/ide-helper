@@ -214,23 +214,30 @@ conventions consistently — they are what every existing file already follows a
   release's tag and update both the version segment of the URL and the line number — the referenced code routinely
   moves to a different line even when it hasn't changed conceptually, so don't just bump the tag without checking
   the line still points at the right place.
-- **Prose that pins a claim to a specific Swoole version** (e.g. "As of Swoole 6.1.10, this class is registered but
-  not thrown anywhere by Swoole" in `Swoole\Client\Exception`, or the "as of Swoole 6.1.10, is never updated by"
-  notes on `Swoole\Coroutine\Http2\Client`'s properties): these are assertions about one particular release, so a
-  version bump makes every one of them stale until it's re-checked. When bringing the stubs up to date, grep for
-  the previously supported version number across `src/swoole/` and `README.md` and, for each hit, re-verify the
-  claim against the new release's source before re-anchoring it to the new version — if the claim no longer holds,
-  rewrite it rather than moving the version number onto a statement that has since become false. This is distinct
-  from prose that deliberately records history (e.g. "Since Swoole 6.1.2, false is also returned while the
-  connection is still in the process of being closed", as used in `Swoole\Server::exists()`), which stays pinned to
-  the version where the behavior actually changed and must *not* be bumped.
+- **Prose that ties a claim about current behavior to a Swoole version** (e.g. "Since Swoole X.Y.Z, this class is
+  registered but not thrown anywhere by Swoole" in `Swoole\Client\Exception`, or the "is never updated by" notes on
+  `Swoole\Coroutine\Http2\Client`'s properties): anchor the claim to the **first** release where it holds, as
+  "Since Swoole X.Y.Z, ...". Never write "As of Swoole X.Y.Z" naming the release the stubs were last checked
+  against: every later patch release makes such a note look outdated even when it's still true, and re-anchoring it
+  on every release is pure churn. To find X.Y.Z, trace the claim through swoole-src's history, e.g. with
+  `git log -S`/`git blame` on the code it depends on, then `git tag --contains <commit>` for the earliest stable
+  `vX.Y.Z` tag. If the claim has held for as long as the symbol has existed, X.Y.Z is the release that introduced the
+  symbol. If you can't trace it with confidence, don't guess: leave the note as it is and report it. Whenever you
+  touch a file that still has an "As of Swoole X.Y.Z" note, convert it this way. On a release, a "Since" note needs
+  no version bump, but it does need re-checking: grep `src/swoole/` for "Since Swoole" (and any remaining "As of
+  Swoole") and confirm each claim still holds in the new release. If one no longer holds, rewrite it as history
+  instead (e.g. "From Swoole 6.1.0 to 6.1.13, ..." or "Before Swoole 6.1.14, ..."). Prose that already records
+  history (e.g. "Since Swoole 6.1.2, false is also returned while the connection is still in the process of being
+  closed", as used in `Swoole\Server::exists()`) stays pinned to the version where the behavior actually changed. All of this is about
+  prose in docblocks; the `@since X.Y.Z` tag on a new symbol is covered above, and README's version-anchored lists
+  are covered in "README maintenance".
 - After editing, run the coding style and syntax check commands above before committing.
 
 ## README maintenance
 
 `README.md` is mostly hand-written prose, but a few parts of it are derived from swoole-src or from the version this
-branch supports, and go stale on a release exactly like the "as of Swoole X.Y.Z" prose in the stubs. The
-largest are wrapped in HTML comment markers (`<!-- BEGIN: version-examples -->` … `<!-- END: version-examples -->`,
+branch supports, so they go stale on a release unless re-checked. The largest are wrapped in HTML comment markers
+(`<!-- BEGIN: version-examples -->` … `<!-- END: version-examples -->`,
 `<!-- BEGIN: php-requirements -->` … `<!-- END: php-requirements -->`, and `<!-- BEGIN: ini-directives -->` …
 `<!-- END: ini-directives -->`) to show where automated updates belong:
 
