@@ -237,10 +237,10 @@ says what each part must contain):
    macros such as `SW_SOCKET_BUFFER_SIZE` to their definition under `include/`), and mode (`PHP_INI_ALL` =
    "Anywhere", `PHP_INI_SYSTEM` = "`php.ini` only") against the README table — none extra, none missing. Then read the
    code that consumes each directive (grep for the `SWOOLE_G(...)` field the entry binds to) and confirm the README's
-   plain-language description still matches what it actually does. The list's "Since Swoole X.Y.Z," lead-in names
-   the first release the list holds for (CLAUDE.md's "README maintenance"): don't re-anchor it to the version from
-   Step 0. If you had to fix the list, set it to the first release where the corrected list holds, traced through
-   swoole-src's history.
+   plain-language description still matches what it actually does. Check each row's "Since" column against
+   CLAUDE.md's "Per-entry versions": it names the first release from which that entry is accurate, traced through
+   swoole-src's history. Don't re-anchor it to the version from Step 0; if you had to fix an entry, give it the
+   first release where the corrected entry holds.
 
 2. **Build options** ("Features that depend on build options"). List every configure option at the tag:
    ```bash
@@ -258,7 +258,7 @@ says what each part must contain):
    Every option the stubs name must also appear on the README list with an accurate description of what it gates.
    Conversely, every option that gates a PHP-visible symbol must be documented in that symbol's stub docblock per
    CLAUDE.md's "Symbols gated behind a build option" and be on the README list. The list is complete, not illustrative,
-   and its "Since Swoole X.Y.Z," lead-in follows the same rule as the ini list's. Pure compiler/debug flags that gate nothing
+   and each option's "(since Swoole X.Y.Z)" follows the same per-entry rule as the ini table's "Since" column. Pure compiler/debug flags that gate nothing
    PHP-visible (e.g. `--enable-asan`, `--enable-swoole-coverage`) stay off the list — but check what each one defines
    rather than assuming. Exception: an option that only compiles a copy of a standard PHP extension into Swoole under
    its original names (e.g. `--enable-swoole-ftp`, `--with-swoole-ssh2`) gets a README bullet saying so and noting any
