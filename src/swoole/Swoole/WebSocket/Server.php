@@ -146,6 +146,11 @@ class Server extends \Swoole\Http\Server
     /**
      * Decode a binary WebSocket frame back into a \Swoole\WebSocket\Frame object.
      *
+     * Since Swoole 6.1.0, a compressed frame (one with flag SWOOLE_WEBSOCKET_FLAG_RSV1 set) is decompressed, so
+     * property $data of the returned frame holds the original payload; when that fails (e.g., the payload isn't valid
+     * compressed data, or Swoole was built without zlib), FALSE is returned. Before Swoole 6.1.0, the payload was
+     * returned still compressed.
+     *
      * @param string $data The encoded frame to decode, as produced by method \Swoole\WebSocket\Server::pack().
      * @return Frame|false The decoded frame (a \Swoole\WebSocket\CloseFrame object when the data holds a close
      *                     frame), or FALSE when the data isn't a complete, well-formed WebSocket frame (since Swoole

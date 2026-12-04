@@ -17,22 +17,32 @@ namespace Swoole\Http2;
 class Request
 {
     /**
-     * Request path (with an optional query string), used as the ":path" pseudo-header of the request.
+     * Request path (with an optional query string), used as the ":path" pseudo-header of the request. When empty,
+     * "/" is used.
      */
     public string $path = '/';
 
     /**
-     * Request method (e.g., "GET" or "POST"), used as the ":method" pseudo-header of the request.
+     * Request method (e.g., "GET" or "POST"), used as the ":method" pseudo-header of the request. When empty, "GET"
+     * is used.
      */
     public string $method = 'GET';
 
     /**
-     * Request headers, as an array of header names (lowercase) mapping to values. NULL until assigned.
+     * Request headers, as an array of header names mapping to values. NULL until assigned.
+     *
+     * Header names are converted to lowercase when sent. Entries whose name starts with ":" (pseudo-headers, which
+     * Swoole builds from the other properties) or whose value is NULL are skipped. A "host" header is sent as the
+     * ":authority" pseudo-header; without one, the host the client connected to is used (followed by ":" and the port
+     * when that isn't 80 for plain connections or 443 for SSL/TLS ones).
      */
     public ?array $headers = null;
 
     /**
      * Cookies to send with the request, as an array of cookie names mapping to values. NULL until assigned.
+     *
+     * Each cookie is sent as a "cookie" header of its own, with its value URL-encoded; entries whose value is NULL are
+     * skipped.
      */
     public ?array $cookies = null;
 

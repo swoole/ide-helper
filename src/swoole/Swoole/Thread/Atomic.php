@@ -87,7 +87,9 @@ final class Atomic
      *                       <= 0: No timeout. The thread will resume execution only when woken up by another thread.
      * @return bool Returns true if there was no need to wait, or if the thread was woken up by another thread and
      *              managed to consume the wake-up signal; returns false if the timeout expired, or if another thread
-     *              consumed the wake-up signal first.
+     *              consumed the wake-up signal first. Since Swoole 6.1.11, on platforms other than Linux, it also
+     *              returns false right away when threads are already waiting on 1,024 other counters at the same
+     *              time (Swoole keeps track of at most 1,024 such counters there).
      * @see \Swoole\Thread\Atomic::wakeup()
      */
     public function wait(float $timeout = 1.0): bool

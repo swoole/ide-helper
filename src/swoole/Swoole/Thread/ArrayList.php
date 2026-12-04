@@ -105,6 +105,9 @@ final class ArrayList implements \ArrayAccess, \Countable
     /**
      * Find the first element equal to the given value.
      *
+     * Values are compared strictly, like the === operator, so 1 doesn't match "1" or 1.0. Only integers, floats,
+     * strings, booleans, and NULL can match; an element holding an array or an object never matches.
+     *
      * @param mixed $value The value to search for.
      * @return int Index of the first matching element. Despite the declared return type, NULL is returned when no
      *             element matches.
@@ -172,7 +175,12 @@ final class ArrayList implements \ArrayAccess, \Countable
     }
 
     /**
-     * Sort the list in ascending order, without maintaining index association.
+     * Sort the list in ascending order, without maintaining index association (like PHP's sort()).
+     *
+     * Values are compared the way PHP compares them (e.g., numeric strings are compared as numbers). Only integers,
+     * floats, strings, and NULL can be compared with each other, plus booleans with NULL or with the same boolean;
+     * when the list holds values that can't be compared this way (e.g., arrays, objects, or booleans next to numbers
+     * or strings), an \Error ("Unsupported operand types") is thrown.
      *
      * @since 6.0.1
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.

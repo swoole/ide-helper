@@ -92,6 +92,9 @@ final class Map implements \ArrayAccess, \Countable
     /**
      * Find the key of the first entry equal to the given value.
      *
+     * Values are compared strictly, like the === operator, so 1 doesn't match "1" or 1.0. Only integers, floats,
+     * strings, booleans, and NULL can match; an entry holding an array or an object never matches.
+     *
      * @param mixed $value The value to search for.
      * @return mixed Key of the first matching entry (a string or an integer), or NULL when no entry matches.
      */
@@ -197,7 +200,12 @@ final class Map implements \ArrayAccess, \Countable
     }
 
     /**
-     * Sort the map in ascending order.
+     * Sort the map by value in ascending order, keeping each value's key (like PHP's asort()).
+     *
+     * Values are compared the way PHP compares them (e.g., numeric strings are compared as numbers). Only integers,
+     * floats, strings, and NULL can be compared with each other, plus booleans with NULL or with the same boolean;
+     * when the map holds values that can't be compared this way (e.g., arrays, objects, or booleans next to numbers
+     * or strings), an \Error ("Unsupported operand types") is thrown.
      *
      * @since 6.0.1
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
