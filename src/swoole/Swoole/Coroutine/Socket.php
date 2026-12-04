@@ -66,7 +66,8 @@ class Socket
      * written by application code.
      *
      * This property exists only when Swoole is built with support for PHP's sockets extension (i.e., the sockets
-     * extension is available and Swoole is compiled with the "--enable-sockets" configuration option).
+     * extension is available and Swoole is compiled with the "--enable-sockets" configuration option, or with
+     * "--enable-php-sockets" in a native Windows build, which Swoole supports since 6.3.0).
      *
      * @since 5.1.0
      */
@@ -77,7 +78,8 @@ class Socket
      * written by application code.
      *
      * This property exists only when Swoole is built with support for PHP's sockets extension (i.e., the sockets
-     * extension is available and Swoole is compiled with the "--enable-sockets" configuration option).
+     * extension is available and Swoole is compiled with the "--enable-sockets" configuration option, or with
+     * "--enable-php-sockets" in a native Windows build, which Swoole supports since 6.3.0).
      *
      * @since 5.1.0
      */

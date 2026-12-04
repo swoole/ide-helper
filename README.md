@@ -177,6 +177,16 @@ The experimental "stdext" module (calling methods directly on plain strings, arr
 as `swoole_typed_array()`) is not on this list either: Swoole 6.3.0 removed it, together with its
 `--enable-swoole-stdext` option. Releases of this package for Swoole 6.1 and 6.2 still document it.
 
+Native Windows builds (supported since Swoole 6.3.0) are configured through `config.w32` instead, and take the same
+options as above, with these differences:
+
+* The sockets interoperability option is `--enable-php-sockets` instead of `--enable-sockets`.
+* ODBC is `--enable-swoole-odbc` instead of `--with-swoole-odbc`.
+* Brotli and Zstandard support is always built in; there are no options for it.
+* There are no io_uring options, since io_uring is a Linux facility.
+* The PDO options are accepted, but the Windows build doesn't compile Swoole's code for those hooks, so don't count
+  on the `SWOOLE_HOOK_PDO_*` flags in a native Windows build.
+
 ## Reading the docblocks
 
 Besides the standard PHPDoc tags, the stubs use a few conventions you'll see in your IDE's hover popups:

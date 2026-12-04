@@ -22,8 +22,9 @@ class Event
      * @param mixed $fd The descriptor to watch: an int file descriptor, a stream resource, or an object of class
      *                  \Swoole\Coroutine\Socket, \Swoole\Client, or \Swoole\Process (in which case the pipe of
      *                  the process is watched). When Swoole is compiled with sockets extension support (the
-     *                  "--enable-sockets" configuration option), a \Socket object of the PHP sockets extension works
-     *                  here too.
+     *                  "--enable-sockets" configuration option, or "--enable-php-sockets" in a native Windows build,
+     *                  which Swoole supports since 6.3.0), a \Socket object of the PHP sockets extension works here
+     *                  too.
      * @param callable|null $read_callback Called with $fd as its only argument when $fd becomes readable. Required
      *                                     when $events includes SWOOLE_EVENT_READ.
      * @param callable|null $write_callback Called with $fd as its only argument when $fd becomes writable. Required

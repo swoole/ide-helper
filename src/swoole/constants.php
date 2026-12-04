@@ -1120,6 +1120,9 @@ define('SWOOLE_HOOK_STDIO', 32768); // 2^15
  * Runtime hook flag SWOOLE_HOOK_PDO_PGSQL makes the PDO_PGSQL driver coroutine-friendly. This flag is available only
  * when Swoole is installed with option "--enable-swoole-pgsql" included.
  *
+ * Native Windows builds of Swoole (supported since 6.3.0) accept this option, but don't compile Swoole's code
+ * for this hook, so don't count on this flag there.
+ *
  * Since Swoole 6.2.5, with this hook enabled:
  *   - DSN option "connect_timeout" is honored when connecting from inside a coroutine; before 6.2.5, it was ignored
  *     there, so connecting to an unreachable server waited for the operating system's own connection timeout instead.
@@ -1139,12 +1142,18 @@ define('SWOOLE_HOOK_PDO_PGSQL', 65536); // 2^16
  * Runtime hook flag SWOOLE_HOOK_PDO_ODBC makes the PDO_ODBC driver coroutine-friendly. This flag is available only when
  * Swoole is installed with option "--with-swoole-odbc" included.
  *
+ * Native Windows builds of Swoole (supported since 6.3.0) accept this option (spelled "--enable-swoole-odbc" there),
+ * but don't compile Swoole's code for this hook, so don't count on this flag there.
+ *
  * @since 5.1.0
  */
 define('SWOOLE_HOOK_PDO_ODBC', 131072); // 2^17
 /*
  * Runtime hook flag SWOOLE_HOOK_PDO_ORACLE makes the PDO_OCI driver coroutine-friendly. This flag is available only
  * when Swoole is installed with option "--with-swoole-oracle" included.
+ *
+ * Native Windows builds of Swoole (supported since 6.3.0) accept this option, but don't compile Swoole's code
+ * for this hook, so don't count on this flag there.
  *
  * @since 5.1.0
  */
@@ -1153,12 +1162,18 @@ define('SWOOLE_HOOK_PDO_ORACLE', 262144); // 2^18
  * Runtime hook flag SWOOLE_HOOK_PDO_SQLITE makes the PDO_SQLITE driver coroutine-friendly. This flag is available only
  * when Swoole is installed with option "--enable-swoole-sqlite" included.
  *
+ * Native Windows builds of Swoole (supported since 6.3.0) accept this option, but don't compile Swoole's code
+ * for this hook, so don't count on this flag there.
+ *
  * @since 5.1.0
  */
 define('SWOOLE_HOOK_PDO_SQLITE', 524288); // 2^19
 /*
  * Runtime hook flag SWOOLE_HOOK_PDO_FIREBIRD makes the PDO_FIREBIRD driver coroutine-friendly. This flag is available
  * only when Swoole is installed with option "--with-swoole-firebird" included.
+ *
+ * Native Windows builds of Swoole (supported since 6.3.0) accept this option, but don't compile Swoole's code
+ * for this hook, so don't count on this flag there.
  *
  * @since 6.2.0
  */
