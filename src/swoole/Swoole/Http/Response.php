@@ -598,8 +598,8 @@ class Response
      * @param int $flags A bitmask of the SWOOLE_WEBSOCKET_FLAG_* constants. It defaults to SWOOLE_WEBSOCKET_FLAG_FIN,
      *                   marking the frame as the final fragment of a message.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., since Swoole 6.2.4, when a control frame
-     *              (close, ping, or pong) isn't marked final or carries more than 125 bytes of payload, which the
-     *              WebSocket protocol forbids).
+     *              (close, ping, or pong) carries more than 125 bytes of payload, which the WebSocket protocol
+     *              forbids). A control frame is always sent marked final, whatever $flags says.
      * @see \Swoole\Http\Response::upgrade()
      * @see \Swoole\WebSocket\Frame
      * @since 4.4.0
