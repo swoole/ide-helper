@@ -609,11 +609,29 @@ function swoole_get_object_by_handle(int $handle): object|false
  * Translates a service name into a host address using the name resolvers registered via function
  * swoole_name_resolver_add().
  *
+ * The resolvers are asked in the order they were added. A resolver's lookup() method answers with a cluster of nodes
+ * (a \Swoole\NameResolver\Cluster object), an IP address string, or FALSE/NULL to leave the name to the next resolver.
+ * Since Swoole 6.3.0, it can also answer with a single node (an array with keys "host" and "port"), and nodes of a
+ * cluster whose address doesn't belong to the address family of $ctx are skipped. A Context remembers which node of a
+ * cluster comes next, so repeated lookups of the same name with the same Context walk through the cluster; see
+ * \Swoole\NameResolver\Context for details.
+ *
  * @param string $name The name to resolve, e.g., a host name or a service name.
- * @param Context $ctx Contextual information passed to the name resolvers.
+ * @param Context $ctx Contextual information passed to the name resolvers: the address family to resolve to, and
+ *                     whether to append the port of the chosen node to the result.
  * @return string Returns the resolved address. When no registered resolver takes care of the name, a regular DNS
  *                lookup is performed instead; an empty string is returned when the name cannot be resolved at all.
+ * @throws \ValueError Since Swoole 6.3.0, when $name is empty or contains a NUL byte, when a resolver returns an IP
+ *                     address string that isn't valid for the address family of $ctx, or when a node isn't an array
+ *                     with a valid IP address under key "host" and an integer port from 1 to 65535 under key "port".
+ * @throws \TypeError Since Swoole 6.3.0, when a resolver's lookup() method returns anything other than the values
+ *                    listed above (before Swoole 6.3.0, such a value was treated like FALSE), or a cluster hands out a
+ *                    node that isn't an array.
+ * @throws \Error Since Swoole 6.3.0, when $ctx is already being used by another lookup that is still in progress
+ *                (e.g., a lookup started from within a name resolver). Any exception a resolver throws is passed on
+ *                as well.
  * @see swoole_name_resolver_add()
+ * @see \Swoole\NameResolver\Context
  */
 function swoole_name_resolver_lookup(string $name, Context $ctx): string
 {
@@ -622,8 +640,14 @@ function swoole_name_resolver_lookup(string $name, Context $ctx): string
 /**
  * Appends a name resolver to the list of name resolvers used by Swoole.
  *
+ * Since Swoole 6.3.0, the list belongs to the current thread: in a multithreaded program (see \Swoole\Thread), a
+ * resolver added in one thread isn't used by the others. Adding a resolver that is already on the list does nothing
+ * and returns true.
+ *
  * @param NameResolver $ns The name resolver to add.
- * @return bool Returns true on success, false on failure.
+ * @return bool Returns true on success; returns false, with a warning raised, when the given object isn't a
+ *              \Swoole\NameResolver object (or when class \Swoole\NameResolver isn't available, e.g., because
+ *              directive "swoole.enable_library" is turned off).
  * @see swoole_name_resolver_lookup()
  * @see swoole_name_resolver_remove()
  */

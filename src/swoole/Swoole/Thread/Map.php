@@ -92,6 +92,9 @@ final class Map implements \ArrayAccess, \Countable
     /**
      * Find the key of the first entry equal to the given value.
      *
+     * Values are compared strictly, like the === operator, so 1 doesn't match "1" or 1.0. Only integers, floats,
+     * strings, booleans, and NULL can match; an entry holding an array or an object never matches.
+     *
      * @param mixed $value The value to search for.
      * @return mixed Key of the first matching entry (a string or an integer), or NULL when no entry matches.
      */
@@ -114,11 +117,18 @@ final class Map implements \ArrayAccess, \Countable
     /**
      * Atomically increase the numeric value stored under the given key.
      *
-     * When the key doesn't exist yet, a new entry is created with $value as its initial value.
+     * When the key doesn't exist yet, a new entry is created with $value as its initial value (a float if $value is a
+     * float, or else $value converted to an integer).
+     *
+     * Since Swoole 6.3.0, when the value already stored there is neither an integer nor a float, the entry is left
+     * unchanged and FALSE is returned; before Swoole 6.3.0, the stored value was treated as an integer anyway, which
+     * corrupted it. When the stored value is an integer, $value is converted to an integer before it's applied (e.g.,
+     * 1.5 counts as 1).
      *
      * @param mixed $key Key of the entry to update (a string or an integer).
      * @param mixed $value The amount to add. The default value is 1.
-     * @return mixed The new value of the entry (an integer, or a float when the stored value is a float).
+     * @return int|float|false The new value of the entry (an integer, or a float when the stored value is a float),
+     *                         or FALSE (since Swoole 6.3.0) when the stored value isn't a number.
      */
     public function incr(mixed $key, mixed $value = 1): mixed
     {
@@ -128,11 +138,17 @@ final class Map implements \ArrayAccess, \Countable
      * Atomically decrease the numeric value stored under the given key.
      *
      * When the key doesn't exist yet, a new entry is created with the negated amount (-$value) as its initial
-     * value.
+     * value (a float if $value is a float, or else $value converted to an integer).
+     *
+     * Since Swoole 6.3.0, when the value already stored there is neither an integer nor a float, the entry is left
+     * unchanged and FALSE is returned; before Swoole 6.3.0, the stored value was treated as an integer anyway, which
+     * corrupted it. When the stored value is an integer, $value is converted to an integer before it's applied (e.g.,
+     * 1.5 counts as 1).
      *
      * @param mixed $key Key of the entry to update (a string or an integer).
      * @param mixed $value The amount to subtract. The default value is 1.
-     * @return mixed The new value of the entry (an integer, or a float when the stored value is a float).
+     * @return int|float|false The new value of the entry (an integer, or a float when the stored value is a float),
+     *                         or FALSE (since Swoole 6.3.0) when the stored value isn't a number.
      */
     public function decr(mixed $key, mixed $value = 1): mixed
     {
@@ -197,7 +213,12 @@ final class Map implements \ArrayAccess, \Countable
     }
 
     /**
-     * Sort the map in ascending order.
+     * Sort the map by value in ascending order, keeping each value's key (like PHP's asort()).
+     *
+     * Values are compared the way PHP compares them (e.g., numeric strings are compared as numbers). Only integers,
+     * floats, strings, and NULL can be compared with each other, plus booleans with NULL or with the same boolean;
+     * when the map holds values that can't be compared this way (e.g., arrays, objects, or booleans next to numbers
+     * or strings), an \Error ("Unsupported operand types") is thrown.
      *
      * @since 6.0.1
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.

@@ -95,7 +95,9 @@ class Atomic
      *                       <= 0: No timeout. The process will resume execution only when woken up by another process.
      * @return bool Returns true if there was no need to wait, or if the process was woken up by another process and
      *              managed to consume the wake-up signal; returns false if the timeout expired, or if another process
-     *              consumed the wake-up signal first.
+     *              consumed the wake-up signal first. Since Swoole 6.2.4, on platforms other than Linux, it also
+     *              returns false right away when processes are already waiting on 1,024 other counters at the same
+     *              time (Swoole keeps track of at most 1,024 such counters there).
      *
      * @see https://github.com/deminy/swoole-by-examples/blob/master/examples/io/block-processes-using-swoole-atomic.php
      *      An example showing how to block processes using class \Swoole\Atomic in a multiprocessing environment.

@@ -395,7 +395,11 @@ class Response
      *
      * @param int $code Close status code telling the client why the connection is being closed. Swoole defines the
      *                  status codes of the WebSocket protocol as SWOOLE_WEBSOCKET_CLOSE_* constants.
-     * @param string $reason A short, human-readable explanation of why the connection is being closed.
+     * @param string $reason A short, human-readable explanation of why the connection is being closed. It must not
+     *                       exceed 123 bytes (125 bytes before Swoole 6.3.0, which let the close frame go beyond the
+     *                       125-byte payload limit the WebSocket protocol sets for control frames, since the 2-byte
+     *                       status code counts too); a longer reason makes the method fail with a warning raised and
+     *                       FALSE returned.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., the connection is not a WebSocket connection,
      *              or the close frame could not be sent).
      * @see \Swoole\Http\Response::close()

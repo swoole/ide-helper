@@ -109,6 +109,9 @@ final class ArrayList implements \ArrayAccess, \Countable
     /**
      * Find the first element equal to the given value.
      *
+     * Values are compared strictly, like the === operator, so 1 doesn't match "1" or 1.0. Only integers, floats,
+     * strings, booleans, and NULL can match; an element holding an array or an object never matches.
+     *
      * @param mixed $value The value to search for.
      * @return int Index of the first matching element. Despite the declared return type, NULL is returned when no
      *             element matches.
@@ -121,11 +124,18 @@ final class ArrayList implements \ArrayAccess, \Countable
      * Atomically increase the numeric value stored at the given index.
      *
      * When the index equals the current size of the list (or NULL is given as the index), a new element is appended
-     * to the list with $value as its initial value.
+     * to the list with $value as its initial value (a float if $value is a float, or else $value converted to an
+     * integer).
+     *
+     * Since Swoole 6.3.0, when the value already stored there is neither an integer nor a float, the element is left
+     * unchanged and FALSE is returned; before Swoole 6.3.0, the stored value was treated as an integer anyway, which
+     * corrupted it. When the stored value is an integer, $value is converted to an integer before it's applied (e.g.,
+     * 1.5 counts as 1).
      *
      * @param mixed $key Index of the element to update.
      * @param mixed $value The amount to add. The default value is 1.
-     * @return mixed The new value of the element (an integer, or a float when the stored value is a float).
+     * @return int|float|false The new value of the element (an integer, or a float when the stored value is a
+     *                         float), or FALSE (since Swoole 6.3.0) when the stored value isn't a number.
      * @throws \Swoole\Exception When the index is out of range, i.e., lower than -1 (since Swoole 6.3.0) or greater
      *                           than the current size of the list (-1 and NULL append a new element).
      */
@@ -137,11 +147,18 @@ final class ArrayList implements \ArrayAccess, \Countable
      * Atomically decrease the numeric value stored at the given index.
      *
      * When the index equals the current size of the list (or NULL is given as the index), a new element is appended
-     * to the list with the negated amount (-$value) as its initial value.
+     * to the list with the negated amount (-$value) as its initial value (a float if $value is a float, or else
+     * $value converted to an integer).
+     *
+     * Since Swoole 6.3.0, when the value already stored there is neither an integer nor a float, the element is left
+     * unchanged and FALSE is returned; before Swoole 6.3.0, the stored value was treated as an integer anyway, which
+     * corrupted it. When the stored value is an integer, $value is converted to an integer before it's applied (e.g.,
+     * 1.5 counts as 1).
      *
      * @param mixed $key Index of the element to update.
      * @param mixed $value The amount to subtract. The default value is 1.
-     * @return mixed The new value of the element (an integer, or a float when the stored value is a float).
+     * @return int|float|false The new value of the element (an integer, or a float when the stored value is a
+     *                         float), or FALSE (since Swoole 6.3.0) when the stored value isn't a number.
      * @throws \Swoole\Exception When the index is out of range, i.e., lower than -1 (since Swoole 6.3.0) or greater
      *                           than the current size of the list (-1 and NULL append a new element).
      */
@@ -178,7 +195,12 @@ final class ArrayList implements \ArrayAccess, \Countable
     }
 
     /**
-     * Sort the list in ascending order, without maintaining index association.
+     * Sort the list in ascending order, without maintaining index association (like PHP's sort()).
+     *
+     * Values are compared the way PHP compares them (e.g., numeric strings are compared as numbers). Only integers,
+     * floats, strings, and NULL can be compared with each other, plus booleans with NULL or with the same boolean;
+     * when the list holds values that can't be compared this way (e.g., arrays, objects, or booleans next to numbers
+     * or strings), an \Error ("Unsupported operand types") is thrown.
      *
      * @since 6.0.1
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.

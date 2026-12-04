@@ -79,15 +79,18 @@ final class Atomic
      *
      * Before Swoole 6.2.3, the counter rules above were followed on Linux only; on other platforms (e.g., macOS), the
      * method was implemented by repeatedly polling the counter and didn't behave reliably. Since Swoole 6.2.3, it
-     * behaves the same everywhere; on platforms other than Linux, the counter is checked about once every
-     * millisecond, so waking up may take slightly longer than on Linux.
+     * behaves the same everywhere; on platforms other than Linux (and other than Windows, which Swoole supports since
+     * 6.3.0), the counter is checked about once every millisecond, so waking up may take slightly longer than on Linux.
      *
      * @param float $timeout The timeout in seconds.
      *                       > 0: The thread will be woken up after the specified number of seconds (or by another thread).
      *                       <= 0: No timeout. The thread will resume execution only when woken up by another thread.
      * @return bool Returns true if there was no need to wait, or if the thread was woken up by another thread and
      *              managed to consume the wake-up signal; returns false if the timeout expired, or if another thread
-     *              consumed the wake-up signal first.
+     *              consumed the wake-up signal first. Since Swoole 6.2.4, on platforms other than Linux and Windows, it
+     *              also returns false right away when threads are already waiting on 1,024 other counters at the same
+     *              time (Swoole keeps track of at most 1,024 such counters there). On Windows, it also returns false
+     *              when the operating system fails to put the thread to sleep.
      * @see \Swoole\Thread\Atomic::wakeup()
      */
     public function wait(float $timeout = 1.0): bool
@@ -111,7 +114,7 @@ final class Atomic
      * @param int $count The number of threads to wake up. It should be at least 1.
      * @return bool Returns true in practice, whether or not any thread was actually woken up; it returns false only
      *              when the underlying wake-up operation fails at the operating system level, or (since Swoole 6.2.3,
-     *              on platforms other than Linux) when $count is smaller than 1.
+     *              on platforms other than Linux, including Windows since Swoole 6.3.0) when $count is smaller than 1.
      * @see \Swoole\Thread\Atomic::wait()
      */
     public function wakeup(int $count = 1): bool

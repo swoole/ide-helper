@@ -103,7 +103,8 @@ class Frame implements \Stringable
      *
      * @param string $data The encoded frame to decode, as produced by method pack().
      * @return Frame|false The decoded frame (a \Swoole\WebSocket\CloseFrame object when the data holds a close
-     *                     frame), or FALSE when the data isn't a complete, well-formed WebSocket frame.
+     *                     frame), or FALSE when the data isn't a complete, well-formed WebSocket frame, or (since
+     *                     Swoole 6.1.0) when a compressed payload can't be decompressed.
      * @alias Alias of method \Swoole\WebSocket\Server::unpack().
      * @see \Swoole\WebSocket\Server::unpack()
      * @see \Swoole\WebSocket\CloseFrame

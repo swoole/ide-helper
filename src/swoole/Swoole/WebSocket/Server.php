@@ -71,7 +71,9 @@ class Server extends \Swoole\Http\Server
      * @param int $code Close status code telling the client why the connection is being closed. Swoole defines the
      *                  status codes of the WebSocket protocol as SWOOLE_WEBSOCKET_CLOSE_* constants.
      * @param string $reason A short, human-readable explanation of why the connection is being closed. It must not
-     *                       exceed 125 bytes; a longer reason makes the method fail with a warning raised and
+     *                       exceed 123 bytes (125 bytes before Swoole 6.3.0, which let the close frame go beyond the
+     *                       125-byte payload limit the WebSocket protocol sets for control frames, since the 2-byte
+     *                       status code counts too); a longer reason makes the method fail with a warning raised and
      *                       FALSE returned.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., the session doesn't exist, or the server is not
      *              running).
@@ -143,6 +145,11 @@ class Server extends \Swoole\Http\Server
 
     /**
      * Decode a binary WebSocket frame back into a \Swoole\WebSocket\Frame object.
+     *
+     * Since Swoole 6.1.0, a compressed frame (one with flag SWOOLE_WEBSOCKET_FLAG_RSV1 set) is decompressed, so
+     * property $data of the returned frame holds the original payload; when that fails (e.g., the payload isn't valid
+     * compressed data, or Swoole was built without zlib), FALSE is returned. Before Swoole 6.1.0, the payload was
+     * returned still compressed.
      *
      * @param string $data The encoded frame to decode, as produced by method \Swoole\WebSocket\Server::pack().
      * @return Frame|false The decoded frame (a \Swoole\WebSocket\CloseFrame object when the data holds a close
