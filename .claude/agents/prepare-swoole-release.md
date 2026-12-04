@@ -100,7 +100,7 @@ git init -q
 git remote add origin https://github.com/swoole/swoole-src.git
 git fetch --depth 1 origin tag vCURRENT_VERSION
 git fetch --depth 1 origin tag vTARGET_VERSION
-git diff vCURRENT_VERSION vTARGET_VERSION -- ext-src include src config.m4   # C/C++ code, headers, build options
+git diff vCURRENT_VERSION vTARGET_VERSION -- ext-src include src config.m4 config.w32   # C/C++ code, headers, build options
 ```
 
 Never open or trust any `.stub.php` file anywhere in these clones (e.g. under `ext-src/stubs/`) — this project's
@@ -157,7 +157,8 @@ changed, or removed. Focus on:
   deprecation — where swoole-src still exports the symbol but now discourages its use.
 - Changes to the `PHP_INI_BEGIN()` … `PHP_INI_END()` block in `ext-src/php_swoole.cc` (an added, removed, or renamed
   ini directive, or a changed default or mode) and to the `PHP_ARG_ENABLE`/`PHP_ARG_WITH` build options in
-  `config.m4`. These don't map to a stub symbol but to README sections — carry them to Step 4b — except that a
+  `config.m4` (and, since Swoole 6.3.0, the `ARG_ENABLE`/`ARG_WITH` options in `config.w32`). These don't map to a
+  stub symbol but to README sections — carry them to Step 4b — except that a
   removed or renamed build option also affects every stub docblock that names it (grep `src/swoole/` for the
   `--enable-*`/`--with-*` string), and those docblocks must be rewritten to record what happened (see Step 4b).
 
@@ -279,6 +280,17 @@ Follow CLAUDE.md's "README maintenance" section — re-read it fresh, like the s
    function), not stubs — IDEs already ship stubs for that extension's API, and a copy here would only produce
    duplicate-declaration warnings. Verify the parity claim rather than assuming it: compare the function set and the
    arginfo of Swoole's copy against the original extension at the matching PHP version.
+   *Windows (Swoole 6.3.0 and later only)*: native Windows builds are configured by `config.w32`, which declares its
+   options with `ARG_ENABLE("...")`/`ARG_WITH("...")` and defines macros with `AC_DEFINE("SW_...", ...)`. If
+   `vTARGET_VERSION` has no `config.w32`, skip this (the 4.2–4.3 releases carried an unfinished one; ignore it). Make
+   the same two passes over it: diff it between the two tags (when `vCURRENT_VERSION` has none, treat the whole file as
+   new), and compare every option it declares against the README list. Look for an option the list names that Windows
+   spells differently (e.g. `--enable-php-sockets` for `--enable-sockets`) or lacks, a feature `config.w32` always builds
+   in or never offers, and an option it accepts without adding the source files that implement what the option
+   gates: check what `config.m4` compiles for that option and whether `config.w32` compiles the same files. Bring
+   README's "Native Windows builds" paragraph, at the end of that section, in line with what you find: it lists only
+   the differences from the list above, so remove a difference once the two files agree. Add a stub docblock note only
+   when a symbol is missing or behaves differently on Windows, as the other Windows notes in `src/swoole/` do.
 4. **Inventory of included files.** If Step 3 added or removed a top-level file under `src/swoole/`, or changed how
    `src/swoole_library/` is shipped, update "What's included" to match.
 5. **Supported PHP versions.** Read the `#if PHP_VERSION_ID < ...` / `#error "require PHP version X.Y or later"` check

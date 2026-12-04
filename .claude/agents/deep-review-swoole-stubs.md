@@ -105,8 +105,8 @@ because a later tier looks more interesting):
    `Client/Exception.php`, `Coroutine/Socket/Exception.php`).
 6. **`README.md`** (derived parts only, per CLAUDE.md's "README maintenance" section), audited from source per
    Step 2b: the PHP configuration settings table (against the `PHP_INI_BEGIN()` … `PHP_INI_END()` block in
-   `ext-src/php_swoole.cc`), the build-option list (against `config.m4` and the `#ifdef` guards in the extension
-   source), the version examples and minimum PHP version, and the "What's included" inventory.
+   `ext-src/php_swoole.cc`), the build-option list (against `config.m4`, `config.w32` since Swoole 6.3.0, and the
+   `#ifdef` guards in the extension source), the version examples and minimum PHP version, and the "What's included" inventory.
 
 Update the progress file as you go, not just at the end — if you get interrupted, the file on disk should always
 reflect real completed state.
@@ -270,6 +270,19 @@ says what each part must contain):
    API, and a copy here would only produce duplicate-declaration warnings. Verify the parity claim rather than assuming
    it: compare the function set and the arginfo of Swoole's copy against the original extension at the matching PHP
    version.
+
+   *Windows (Swoole 6.3.0 and later only)*: native Windows builds are configured by `config.w32` (skip this if the tag
+   has none; the 4.2–4.3 releases carried an unfinished one, which you can ignore). List its options:
+   ```bash
+   grep -nE 'ARG_(ENABLE|WITH)\(' /tmp/swoole-review/config.w32
+   ```
+   Compare them against the README list and against `config.m4`. Look for an option Windows spells differently (e.g.
+   `--enable-php-sockets` for `--enable-sockets`) or lacks, a feature `config.w32` always builds in
+   (an unconditional `AC_DEFINE("SW_...", ...)`) or never offers, and an option it accepts without adding the source
+   files that implement what the option gates (compare what each file compiles for that option). README's "Native
+   Windows builds" paragraph, at the end of that section, must list exactly these differences: none missing, none that
+   no longer holds. A stub docblock gets a Windows note only when a symbol is missing or behaves differently there, as
+   the other Windows notes in `src/swoole/` do.
 
 3. **Version examples and minimum PHP version** (the `version-examples` and `php-requirements` markers, plus the
    "Contributing" tag example, its "valid PHP X.Y syntax" bullet, and its `phplint` image): must name the current
