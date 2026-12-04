@@ -193,6 +193,13 @@ class Event
      * when the event loop doesn't exist, and it can't be called inside a coroutine (a fatal error is triggered in
      * that case).
      *
+     * Since Swoole 6.3.0, calling exit() in a callback that the event loop runs outside a coroutine (e.g., a timer,
+     * deferred, cycle, or readable/writable callback when coroutines are turned off with
+     * swoole_async_set(['enable_coroutine' => false])) ends the script, as exit() does elsewhere: the event loop stops,
+     * no other callback runs, the code after this method isn't reached, and the script exits with the given status
+     * after its shutdown functions have run. Before 6.3.0, such an exit() ended only that callback, and the event loop
+     * and the rest of the script carried on. Inside a coroutine, exit() throws a \Swoole\ExitException instead.
+     *
      * @alias This method has an alias function \swoole_event_wait().
      * @see \swoole_event_wait()
      * @see \Swoole\Event::dispatch()

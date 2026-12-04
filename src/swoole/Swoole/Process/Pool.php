@@ -346,6 +346,14 @@ class Pool
      * quit are replaced with new ones automatically in the meantime. The registered callback functions are executed
      * in the master process ("onStart"/"onShutdown") and in the worker processes (the rest) accordingly.
      *
+     * Since Swoole 6.3.0, calling exit() in a callback that runs outside a coroutine ends the process it's called in,
+     * as exit() does elsewhere, and runs that process's shutdown functions first. In the master process (e.g., in the
+     * "onStart" callback or in a timer set up there), the pool stops without starting any more worker processes, the
+     * "onShutdown" callback isn't called, and this method doesn't return. In a worker process, the "onWorkerStop"
+     * callback isn't called, and the pool starts a new worker process in its place. Before 6.3.0, such an exit() ended
+     * only that callback, and the process carried on as if the callback had returned. Inside a coroutine, exit()
+     * throws a \Swoole\ExitException instead.
+     *
      * @return false|null Returns null in the master process after the pool has been shut down. It returns false, with
      *                    an E_WARNING or E_ERROR level error thrown out, when the pool has been started already, when
      *                    a required callback function is missing (a callback function for event "onWorkerStart" or
