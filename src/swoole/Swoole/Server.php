@@ -522,7 +522,9 @@ class Server
      *              related to the server, e.g., from a worker thread running the script, with function
      *              swoole_last_error() returning SWOOLE_ERROR_SERVER_UNRELATED_THREAD. Since Swoole 6.3.0, option
      *              "package_length_func" given in such a call from a worker thread is still registered for the primary
-     *              port, since each worker thread needs its own copy of that callback.
+     *              port, since each worker thread needs its own copy of that callback. Since Swoole 6.3.0, FALSE is
+     *              also returned when setting "document_root" names a directory that doesn't exist (a warning is
+     *              emitted); before 6.3.0, such a setting was ignored with the same warning.
      * @throws \Swoole\Exception When a setting is invalid, or when the server has already been started (since Swoole 6.3.0).
      * @see \Swoole\Server::$setting
      * @see \Swoole\Server\Port::set()
@@ -574,7 +576,7 @@ class Server
      *
      * @param int|string $fd Session ID of the connection. To send data back to a client on a UNIX domain datagram socket, pass the path of the peer socket as a string instead.
      * @param string $send_data The data to send. It must not be empty.
-     * @param int $serverSocket This parameter is used only when sending data back to a client on a UNIX domain datagram socket, to specify the file descriptor of the listening socket to send the data from; by default (-1), the socket where the server received the last datagram is used. It's ignored otherwise.
+     * @param int $serverSocket This parameter is used only when sending data back to a client on a UNIX domain datagram socket, to specify the file descriptor of the listening socket to send the data from; by default (-1), the socket where the server received the last datagram is used. It's ignored otherwise. Since Swoole 6.3.0, false is returned when it isn't the file descriptor of a UNIX domain datagram listening socket of the server.
      * @return bool Returns true on success. Returns false on failure, e.g., the server is not running yet, the data given is empty, or the connection specified does not exist or is already closed.
      * @see \Swoole\Server::sendwait()
      * @see \Swoole\Constant::OPTION_SEND_YIELD
@@ -594,7 +596,7 @@ class Server
      * @param string $ip IP address of the client, either IPv4 or IPv6. If it starts with a "/", it is treated as the path of a peer UNIX domain datagram socket instead.
      * @param int $port Port number of the client. It's ignored when sending to a UNIX domain datagram socket.
      * @param string $send_data The data to send. It must not be empty.
-     * @param int $server_socket File descriptor of the listening socket to send the data from. By default (-1), the first listening socket matching the type of the target address is used.
+     * @param int $server_socket File descriptor of the listening socket to send the data from. By default (-1), the first listening socket matching the type of the target address is used. Since Swoole 6.3.0, false is returned when it isn't the file descriptor of a listening socket of the server matching the type of the target address (UDP, UDP6, or UNIX datagram).
      * @return bool Returns true on success, or false on failure.
      */
     public function sendto(string $ip, int $port, string $send_data, int $server_socket = -1): bool
@@ -678,6 +680,8 @@ class Server
      * Since Swoole 6.3.0, the file can also be described by a \Swoole\SendFile object, passed in place of the file
      * name; in that case, no argument may follow it (a \ValueError is thrown otherwise), and the offset, the length,
      * and whether to delete the file are taken from the properties of the object.
+     *
+     * Since Swoole 6.3.0, a negative offset or length makes this method emit a warning and return false.
      *
      * @param int $conn_fd Session ID of the connection.
      * @param SendFile|string $filename Path of the file to send, or (since Swoole 6.3.0) a \Swoole\SendFile object
@@ -1139,11 +1143,15 @@ class Server
      *
      * At most $find_count session IDs are returned per call. To walk through all the connections of the server, pass
      * the last session ID of the previous batch as parameter $start_fd of the next call, and repeat until the method
-     * returns false. Alternatively, iterate over property \Swoole\Server::$connections instead.
+     * returns an empty array (or false). Alternatively, iterate over property \Swoole\Server::$connections instead.
+     *
+     * Since Swoole 6.3.0, an empty array is returned when there are no more connections to return. Before 6.3.0, false
+     * was returned instead when parameter $start_fd referred to the connection with the highest file descriptor, and an
+     * empty array in other cases where no more connections were found.
      *
      * @param int $start_fd Session ID to start searching from; the connection with this session ID itself is not included in the result. By default (0), searching starts from the very first connection.
      * @param int $find_count Maximum number of session IDs to return. It can't be greater than 100.
-     * @return array|false Returns a list of session IDs on success. Returns false on failure, e.g., the server is not running yet, parameter $find_count is greater than 100, parameter $start_fd is not an existing session ID, or there are no more connections to return.
+     * @return array|false Returns a list of session IDs on success. Returns false on failure, e.g., the server is not running yet, parameter $find_count is greater than 100, or parameter $start_fd is not an existing session ID.
      * @alias This method has an alias of \Swoole\Server::connection_list().
      * @see \Swoole\Server::connection_list()
      * @see \Swoole\Server::$connections

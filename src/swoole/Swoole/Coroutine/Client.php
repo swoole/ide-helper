@@ -364,14 +364,17 @@ class Client
      *
      * The returned object refers to the same underlying connection as the client itself.
      *
-     * Swoole itself declares the return type as \Swoole\Coroutine\Socket|false (that's what reflection reports), but
-     * the method never returns FALSE: it returns NULL when there is no socket, so the stub declares it as ?Socket.
+     * Since Swoole 6.3.0, FALSE is returned when the client has no socket. Before Swoole 6.3.0, NULL was returned in
+     * that case instead, even though Swoole declared the return type as \Swoole\Coroutine\Socket|false.
      *
-     * @return Socket|null The underlying socket object, or NULL if the client has no socket yet (before the first
-     *                     connect() call, or after the connection has been closed).
+     * Note: this stub used to declare the signature as "exportSocket(): ?Socket"; it is now declared as
+     * "exportSocket(): Socket|false", matching what the Swoole extension returns since Swoole 6.3.0.
+     *
+     * @return Socket|false The underlying socket object, or FALSE if the client has no socket yet (before the first
+     *                      connect() call, or after the connection has been closed).
      * @see \Swoole\Coroutine\Socket
      */
-    public function exportSocket(): ?Socket
+    public function exportSocket(): Socket|false
     {
     }
 }

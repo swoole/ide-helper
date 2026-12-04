@@ -124,16 +124,19 @@ class Event
      *
      * This function works similarly to statement "setTimeout(callback, 0)" in JavaScript.
      *
-     * Swoole itself declares the return type as bool (that's what reflection reports), but the method never returns
-     * false, so the stub declares it as true.
+     * Since Swoole 6.3.0, this method returns false (with a warning) when the given callback isn't callable, e.g., a
+     * string naming a function that doesn't exist. Before Swoole 6.3.0, it always returned true.
+     *
+     * Note: this stub used to declare the return type as true, as "defer(callable $callback): true"; it is now
+     * declared as bool, matching what the Swoole extension returns since Swoole 6.3.0.
      *
      * @param callable $callback The callback to be executed.
-     * @return true This method always returns true.
+     * @return bool Returns true on success, or false when the callback isn't callable.
      * @alias This method has an alias function \swoole_event_defer().
      * @see \swoole_event_defer()
      * @see \Swoole\Timer::after() Add a timer that only runs once after the specified number of milliseconds.
      */
-    public static function defer(callable $callback): true
+    public static function defer(callable $callback): bool
     {
     }
 

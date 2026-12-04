@@ -201,6 +201,8 @@ function swoole_client_select(?array &$read, ?array &$write, ?array &$except, fl
  * swoole_select(array &$read, array &$write, array &$except, float $timeout = 0.5); the three array parameters have
  * always been nullable in the Swoole extension itself.
  *
+ * This function is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @param array|null $read Entries to watch for readability. Pass null to watch none.
  * @param array|null $write Entries to watch for writability. Pass null to watch none.
  * @param array|null $except Entries to watch for exceptional conditions (e.g. a hangup). Pass null to watch none.
@@ -726,16 +728,19 @@ function swoole_event_dispatch(): bool
  *
  * This function works similarly to statement setTimeout(callback, 0) in JavaScript.
  *
- * Swoole itself declares the return type as bool (that's what reflection reports), but the function never returns
- * false, so the stub declares it as true.
+ * Since Swoole 6.3.0, this function returns false (with a warning) when the given callback isn't callable, e.g., a
+ * string naming a function that doesn't exist. Before Swoole 6.3.0, it always returned true.
+ *
+ * Note: this stub used to declare the return type as true, as "swoole_event_defer(callable $callback): true"; it is now
+ * declared as bool, matching what the Swoole extension returns since Swoole 6.3.0.
  *
  * @param callable $callback The callback to be executed.
- * @return true This function always returns true.
+ * @return bool Returns true on success, or false when the callback isn't callable.
  * @alias This function is an alias of method \Swoole\Event::defer().
  * @see \Swoole\Event::defer()
  * @see \swoole_timer_after() Add a timer that only runs once after the specified number of milliseconds.
  */
-function swoole_event_defer(callable $callback): true
+function swoole_event_defer(callable $callback): bool
 {
 }
 
