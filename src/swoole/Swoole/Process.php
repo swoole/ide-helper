@@ -490,9 +490,10 @@ class Process
      * This method can be used both in the process where the object is created and in the child process, each reading
      * from its own end of the pipe. By default the method blocks until data is available.
      *
-     * @param int $size Maximum number of bytes to read.
+     * @param int $size Maximum number of bytes to read. Since Swoole 6.3.0, it must be greater than 0.
      * @return string|false Returns the data read on success; returns false, with an E_WARNING level error thrown out,
-     *                      when the process doesn't have a pipe. It also returns false, without any error raised, when
+     *                      when the process doesn't have a pipe, or (since Swoole 6.3.0) when $size isn't greater than
+     *                      0. It also returns false, without any error raised, when
      *                      the read itself fails (e.g., when the pipe is in non-blocking mode and no data is
      *                      available).
      * @see \Swoole\Process::write()

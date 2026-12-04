@@ -155,7 +155,8 @@ class Event
      * @param bool $before Execute the callback function at the beginning of each round, instead of at the end. When
      *                     $callback is null, this parameter selects which of the two callbacks to remove.
      * @return bool Returns true on success; returns false when $callback is null but there is no callback of the
-     *              selected kind to remove.
+     *              selected kind to remove. Since Swoole 6.3.0, false is also returned (with a warning) when $callback
+     *              isn't callable, in which case the callback registered before is kept.
      * @alias This method has an alias function \swoole_event_cycle().
      * @see \swoole_event_cycle()
      */

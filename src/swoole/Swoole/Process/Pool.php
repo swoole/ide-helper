@@ -198,7 +198,8 @@ class Pool
      * @param string $name Event name.
      * @param callable $callback The callback function to be called when the event $name is triggered.
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the pool
-     *              has been started already, or when an unknown event name is given.
+     *              has been started already, when an unknown event name is given, or (since Swoole 6.3.0) when the
+     *              callback given isn't callable, in which case the callback registered before is kept.
      * @see \Swoole\Constant::EVENT_START
      * @see \Swoole\Constant::EVENT_SHUTDOWN
      * @see \Swoole\Constant::EVENT_WORKER_START
@@ -223,6 +224,9 @@ class Pool
      * Worker processes are created when method \Swoole\Process\Pool::start() is called successfully. Thus, this method
      * should only be called after method \Swoole\Process\Pool::start() has been called, and it should be called in the
      * callback functions of worker processes, e.g., onWorkerStart.
+     *
+     * Since Swoole 6.3.0, property $id of the returned object holds the ID of the requested worker process. Before
+     * 6.3.0, it held the ID of the calling worker process instead, even when another worker process was requested.
      *
      * @param int $work_id ID of the work process to get.
      *                     - It should be greater than or equal to 0 and less than the number of worker processes in the pool.
@@ -290,8 +294,9 @@ class Pool
      * @param int $dst_worker_id ID of the worker process to deliver the message to, ranging from 0 to the number of
      *                           worker processes minus 1.
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the pool
-     *              hasn't been started yet or when the IPC mode of the pool is not SWOOLE_IPC_UNIXSOCK; it also
-     *              returns false when the message fails to be sent.
+     *              hasn't been started yet, when the IPC mode of the pool is not SWOOLE_IPC_UNIXSOCK, or (since
+     *              Swoole 6.3.0) when $dst_worker_id isn't the ID of a worker process of the pool; it also returns
+     *              false when the message fails to be sent.
      * @see \Swoole\Process\Pool::on()
      * @see \Swoole\Process\Pool::set()
      * @since 5.0.3

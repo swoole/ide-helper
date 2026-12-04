@@ -30,9 +30,13 @@ class Channel
     /**
      * Error code of the last push() or pop() operation.
      *
-     * When no errors occur during a call to method push() or pop(), the value is 0 (SWOOLE_CHANNEL_OK).
-     * When some error occurs during a call to method push() or pop(), the call returns FALSE, and $this->errCode is set
-     * to one of the following values: SWOOLE_CHANNEL_TIMEOUT, SWOOLE_CHANNEL_CLOSED, or SWOOLE_CHANNEL_CANCELED.
+     * It's 0 (SWOOLE_CHANNEL_OK) until a call to method push() or pop() fails. When some error occurs during a call to
+     * method push() or pop(), the call returns FALSE, and $this->errCode is set to one of the following values:
+     * SWOOLE_CHANNEL_TIMEOUT, SWOOLE_CHANNEL_CLOSED, or SWOOLE_CHANNEL_CANCELED.
+     *
+     * Since Swoole 6.3.0, a successful call to method push() or pop() leaves this property unchanged, so after a failed
+     * call it keeps holding that error code; check the return value of push() or pop() first, and read this property
+     * only when the call returned FALSE. Before 6.3.0, every successful call reset it to 0 (SWOOLE_CHANNEL_OK).
      *
      * @see SWOOLE_CHANNEL_OK
      * @see SWOOLE_CHANNEL_TIMEOUT
@@ -46,6 +50,9 @@ class Channel
      *
      * The channel is stored in memory local to the current process, which is why channels only work between
      * coroutines within the same process.
+     *
+     * Since Swoole 6.3.0, calling the constructor again on a channel that has already been constructed is a fatal
+     * error ("channel has already been constructed"), which ends the program.
      *
      * @param int $size Size of the channel. This indicates the maximum number of elements that can be stored in the channel. It has to be greater than 0.
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.

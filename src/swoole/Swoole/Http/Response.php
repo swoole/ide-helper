@@ -515,8 +515,9 @@ class Response
      *                          untouched.
      * @return bool Return TRUE on success; return FALSE when failed, e.g., when the file doesn't exist or is not a
      *              regular file, when the offset/length given exceeds the size of the file, when chunked transfer
-     *              encoding is in use (method Response::write() has been called), or when the response has been
-     *              finished or detached.
+     *              encoding is in use (method Response::write() has been called), when the response has been
+     *              finished or detached, or (since Swoole 6.3.0, with a warning) when the offset or the length given
+     *              is negative.
      * @see \Swoole\Http\Response::end()
      * @see \Swoole\Http\Response::write()
      * @see \Swoole\SendFile
@@ -584,6 +585,9 @@ class Response
      *                reference an established connection of that server; it is ignored when a
      *                \Swoole\Coroutine\Socket object is given, since the file descriptor is read from the socket.
      * @return Response|false The HTTP response object created, or false on failure.
+     * @throws \Swoole\Exception Since Swoole 6.3.0, when the \Swoole\Http\Request object given has no HTTP context
+     *                           attached (e.g., it was created with the "new" operator instead of by Swoole), or when
+     *                           only a session ID is given while no server is running in the current process.
      * @see \Swoole\Http\Response::detach()
      * @see \Swoole\Server::send()
      */
@@ -638,6 +642,10 @@ class Response
      * Since Swoole 6.2.7, a compressed message that would grow larger than setting "package_max_length" once
      * decompressed is rejected: FALSE is returned, with function swoole_last_error() reporting
      * SWOOLE_ERROR_PROTOCOL_ERROR and a warning written to Swoole's log.
+     *
+     * Since Swoole 6.3.0, a message sent in several frames whose combined size is larger than setting
+     * "package_max_length" is rejected too: FALSE is returned, with function swoole_last_error() reporting
+     * SWOOLE_ERROR_PACKAGE_LENGTH_TOO_LARGE.
      *
      * @param float $timeout Timeout in seconds. -1 means never timeout; 0 means to use the default value of option "socket_read_timeout".
      * @return Frame|string|false

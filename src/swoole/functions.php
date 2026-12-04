@@ -750,7 +750,8 @@ function swoole_event_defer(callable $callback): bool
  *
  * @param callable|null $callback The callback function. Pass null to remove the callback currently set.
  * @param bool $before When true, the callback is executed at the beginning of each iteration instead of at the end.
- * @return bool Returns true on success, or false on failure (e.g. when passing null while no callback is set).
+ * @return bool Returns true on success, or false on failure (e.g. when passing null while no callback is set, or,
+ *              since Swoole 6.3.0, when the callback given isn't callable).
  * @alias This function is an alias of method \Swoole\Event::cycle().
  * @see \Swoole\Event::cycle()
  */

@@ -344,7 +344,9 @@ class Socket
      * @param array $io_vector A list of positive integers, each being the number of bytes to read into the string at
      *                         the same position of the returned array. It can contain at most IOV_MAX (typically 1024)
      *                         elements. An exception of class \Swoole\Coroutine\Socket\Exception is thrown if any
-     *                         element is not an integer or is a negative integer.
+     *                         element is not an integer or is not greater than 0 (before Swoole 6.3.0, only a
+     *                         negative integer was rejected, and 0 was accepted), or (since Swoole 6.3.0) if the
+     *                         sizes add up to more than the largest supported total length.
      * @param float $timeout The maximum time to wait for data (in seconds). If it's 0 (the default), the socket's own
      *                       receive timeout applies (60 seconds unless changed); a negative value means waiting indefinitely.
      * @return array|false Returns a list of strings holding the data received on success (an empty array when the peer
@@ -368,7 +370,9 @@ class Socket
      * @param array $io_vector A list of positive integers, each being the number of bytes to read into the string at
      *                         the same position of the returned array. It can contain at most IOV_MAX (typically 1024)
      *                         elements. An exception of class \Swoole\Coroutine\Socket\Exception is thrown if any
-     *                         element is not an integer or is a negative integer.
+     *                         element is not an integer or is not greater than 0 (before Swoole 6.3.0, only a
+     *                         negative integer was rejected, and 0 was accepted), or (since Swoole 6.3.0) if the
+     *                         sizes add up to more than the largest supported total length.
      * @param float $timeout The maximum time to wait for data (in seconds). If it's 0 (the default), the socket's own
      *                       receive timeout applies (60 seconds unless changed); a negative value means waiting indefinitely.
      * @return array|false Returns a list of strings holding the data received on success (an empty array when the peer
@@ -430,6 +434,8 @@ class Socket
      *
      * The calling coroutine yields until the whole file (or the requested part of it) has been sent, without blocking
      * the process.
+     *
+     * Since Swoole 6.3.0, a negative offset or length makes this method emit a warning and return FALSE.
      *
      * @param string $file Path of the file to send. It can't be an empty string.
      * @param int $offset Offset (in bytes) in the file to start sending from. By default, sending starts from the

@@ -25,6 +25,12 @@ use Swoole\Coroutine\Iterator;
  * not supported in Swoole coroutines; the headers it reports are shared by the whole process, so they can't be told
  * apart per coroutine).
  *
+ * Since Swoole 6.3.0, each coroutine keeps its own error reporting level: calling function error_reporting() (or using
+ * the @ error control operator) inside a coroutine affects that coroutine only, and a new coroutine starts with the
+ * configured level (PHP configuration setting "error_reporting") instead of inheriting the current level of the code
+ * that creates it. Before 6.3.0, the level was shared by all coroutines, so a change made in one coroutine (other than
+ * through the @ operator) was seen by every other coroutine too.
+ *
  * @alias This class has an alias of "\co" when directive "swoole.use_shortname" is not explicitly turned off.
  * @see \co
  * @see \Swoole\Runtime::enableCoroutine()

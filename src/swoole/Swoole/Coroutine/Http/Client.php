@@ -419,7 +419,8 @@ class Client
      * @param int $length Number of bytes to upload. Default is 0, meaning everything from the offset to the end of the
      *                    file.
      * @return bool Return TRUE on success; return FALSE when the file doesn't exist or is empty, or when the
-     *              offset/length given exceeds the size of the file.
+     *              offset/length given exceeds the size of the file. Since Swoole 6.3.0, a negative offset or length
+     *              makes this method emit a warning and return FALSE; before 6.3.0, it was treated as 0.
      * @see \Swoole\Coroutine\Http\Client::$uploadFiles
      * @see \Swoole\Coroutine\Http\Client::addData()
      */
@@ -536,7 +537,8 @@ class Client
      * @param int $offset Offset in bytes where writing starts in the file; the file is truncated first when 0 (the
      *                    default) is given. This option can be used to resume a partial download.
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
-     *              and $statusCode for the reason.
+     *              and $statusCode for the reason. Since Swoole 6.3.0, a negative offset makes this method emit a
+     *              warning and return FALSE without sending the request.
      * @see \Swoole\Coroutine\Http\Client::$downloadFile
      * @see \Swoole\Coroutine\Http\Client::$downloadOffset
      */
@@ -683,6 +685,10 @@ class Client
      * Since Swoole 6.2.7, a compressed WebSocket message that would grow larger than setting "package_max_length" once
      * decompressed is rejected: FALSE is returned, with function swoole_last_error() reporting
      * SWOOLE_ERROR_PROTOCOL_ERROR and a warning written to Swoole's log. The connection stays open.
+     *
+     * Since Swoole 6.3.0, a WebSocket message sent in several frames whose combined size is larger than setting
+     * "package_max_length" is rejected too: FALSE is returned, with function swoole_last_error() reporting
+     * SWOOLE_ERROR_PACKAGE_LENGTH_TOO_LARGE. The connection stays open in this case as well.
      *
      * The return type of this method changed in Swoole 6.1.0:
      *   - before: public function recv(float $timeout = 0): Frame|bool
