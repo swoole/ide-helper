@@ -179,8 +179,9 @@ class Cookie
      *
      * @return string|false Return the serialized cookie string; return FALSE when serialization fails — because the
      *                      cookie has no name, an attribute (name, value, path, or domain) contains illegal
-     *                      characters, or the expiration year is greater than 9999 — in which case the object is also
-     *                      reset back to its default state.
+     *                      characters, or the expiration year is greater than 9999. Since Swoole 6.3.0, the object is
+     *                      left unchanged in that case, so it can be corrected and serialized again; before 6.3.0, it
+     *                      was also reset back to its default state.
      * @see \Swoole\Http\Cookie::reset()
      */
     public function toString(): string|false

@@ -31,6 +31,7 @@ namespace Swoole\Coroutine;
  * "http2_cancel_on_stream_reset" is enabled.
  *
  * @see \Swoole\Coroutine::cancel()
+ * @see \Swoole\Server::set() For server option "http2_cancel_on_stream_reset".
  * @since 6.1.0
  */
 final class CanceledException extends \Exception

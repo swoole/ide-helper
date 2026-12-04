@@ -567,11 +567,16 @@ class Process
      *
      * @param string $exec_file Path of the executable file. It's passed to system call execv() as is, which means
      *                          environment variable PATH is not searched and thus an absolute path should be used.
+     *                          Since Swoole 6.3.0, a path containing a NUL byte is rejected with a \ValueError thrown.
      * @param array $args Arguments to be passed to the executable file. Each element is converted to string
      *                    implicitly. $exec_file itself is passed as the first argument (argv[0]) implicitly, and thus
-     *                    should not be included in this array.
-     * @return bool Returns false, with an E_WARNING level error thrown out, when the executable file can't be
-     *              executed. Nothing is returned on success.
+     *                    should not be included in this array. Since Swoole 6.3.0, an element containing a NUL byte
+     *                    is rejected with a \ValueError thrown (before 6.3.0, it was silently cut short at the NUL
+     *                    byte), and an element that can't be converted to a string stops the method with the
+     *                    conversion error thrown, before anything is executed.
+     * @return bool Returns false, with an E_WARNING level error thrown out, when $exec_file is an empty string or the
+     *              executable file can't be executed. Nothing is returned on success.
+     * @throws \ValueError Since Swoole 6.3.0, when $exec_file or an element of $args contains a NUL byte.
      */
     public function exec(string $exec_file, array $args): bool
     {

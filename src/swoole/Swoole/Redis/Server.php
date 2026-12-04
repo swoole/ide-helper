@@ -106,6 +106,9 @@ class Server extends \Swoole\Server
      * @return bool TRUE on success. An empty command name, or one of 64 bytes or longer, aborts the script with a
      *              fatal error. A $callback that isn't actually callable makes the method fail with a warning raised:
      *              since Swoole 6.3.0, FALSE is returned in that case; before 6.3.0, NULL was returned instead.
+     *              Before Swoole 6.3.0, a command name of 55 to 63 bytes was also cut short to its first 54 bytes
+     *              internally, so it could replace (or be replaced by) the handler of another command sharing those
+     *              first 54 bytes; since 6.3.0, every name shorter than 64 bytes is kept as it is.
      * @see \Swoole\Redis\Server::getHandler()
      * @see \Swoole\Redis\Server::format()
      */

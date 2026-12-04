@@ -904,6 +904,9 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  * bytes failed" notice). A read that times out fails as well, with fread() returning FALSE instead of an empty
  * string as before 6.2.4. In neither case is the stream marked as having reached its end.
  *
+ * Since Swoole 6.3.0, the "blocked" entry of the array returned by function stream_get_meta_data() on such a stream
+ * tells whether the stream is in blocking mode (see function stream_set_blocking()); before 6.3.0, it was always TRUE.
+ *
  * Since Swoole 6.2.7, a failed write on such a stream skips the "Send of N bytes failed" notice when the stream asks
  * for errors to be suppressed, like PHP's own sockets do. This matters mostly for MySQL connections made through
  * mysqlnd (PDO MySQL or mysqli), which report a lost connection themselves: a query on a connection the server has
@@ -914,6 +917,14 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  * on PHP's own SSL streams: when the server certificate doesn't match the fingerprint given (an MD5 or SHA-1 hash as a
  * string, or an array mapping hash algorithm names to fingerprints), opening the connection or enabling encryption
  * fails, with a "peer_fingerprint match failure" warning. Before, the option was ignored.
+ *
+ * Since Swoole 6.3.0, hooked encrypted client streams (the same ones as above) verify the server certificate and host
+ * name by default, as PHP's own SSL streams do: unless SSL context options "verify_peer" and "verify_peer_name" are
+ * set to FALSE, the connection fails when the server certificate isn't signed by a trusted certificate authority
+ * (e.g., a self-signed certificate, unless option "allow_self_signed" is TRUE), or isn't issued for the host name
+ * connected to (or for the name given in option "peer_name"). When the context gives no "cafile" or "capath" option,
+ * the "openssl.cafile" and "openssl.capath" php.ini settings are used. Before Swoole 6.3.0, the certificate was
+ * verified only when option "verify_peer" was set to TRUE explicitly, and option "verify_peer_name" was ignored.
  *
  * @see https://www.php.net/manual/en/context.ssl.php PHP manual: SSL context options
  */
@@ -1089,9 +1100,18 @@ define('SWOOLE_HOOK_SOCKETS', 16384); // 2^14
  * A read or write only yields the current coroutine when the underlying file descriptor is pollable (a pipe, a
  * socket, or a character device such as a terminal); on a regular file it falls back to a blocking read or write.
  *
+ * Since Swoole 6.3.0, this flag also covers standard streams backed by a socket: STDIN, STDOUT, STDERR, and the
+ * php://stdin, php://stdout, php://stderr, and php://fd/N streams, when the file descriptor behind them is a socket
+ * (e.g., when a process manager connected the standard input and output of the process to a socket). PHP handles such
+ * streams as socket streams rather than standard I/O streams, so this flag didn't affect them before 6.3.0. Reads and
+ * writes on them yield the current coroutine only when made inside a coroutine and while the timeout of the stream
+ * (see function stream_set_timeout()) isn't zero; otherwise, PHP's own blocking operations are used.
+ *
  * This flag is separate from SWOOLE_HOOK_FILE and does not overlap with it: SWOOLE_HOOK_FILE replaces the wrapper
  * used to reach files on the file system, while SWOOLE_HOOK_STDIO replaces the operations used on streams that PHP
  * itself opens from a file descriptor. Either flag can be enabled without the other.
+ *
+ * In native Windows builds of Swoole (supported since 6.3.0), this flag is defined but has no effect.
  *
  * @see SWOOLE_HOOK_FILE
  */

@@ -517,6 +517,14 @@ class Server
      * library bundled with Swoole, so it requires PHP configuration setting swoole.enable_library to be on (the
      * default).
      *
+     * Since Swoole 6.3.0, setting "http2_cancel_on_stream_reset" (FALSE by default) makes an HTTP server cancel the
+     * handling of an HTTP/2 request when the client resets its stream: a \Swoole\Coroutine\CanceledException is thrown
+     * inside the coroutine running the "request" event callback (its method getReason() tells which stream was reset),
+     * and a request that is still waiting to be handled is dropped without the callback being called. Catch the
+     * exception in the callback: left uncaught, it's a fatal error that terminates the worker process. The setting
+     * requires setting "enable_coroutine" to be on; otherwise, starting a server with HTTP/2 enabled throws a
+     * \Swoole\Exception.
+     *
      * @param array $settings Settings as key-value pairs. Keys are option names; class \Swoole\Constant contains most of them declared as constants with an "OPTION_" prefix.
      * @return bool Returns true on success. Returns false (in the SWOOLE_THREAD mode) when called in a thread not
      *              related to the server, e.g., from a worker thread running the script, with function
