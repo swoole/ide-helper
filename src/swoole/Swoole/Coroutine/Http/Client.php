@@ -103,13 +103,14 @@ class Client
      *
      * It's NULL until a request body is set. An array value is sent as an urlencoded form (or as a multipart/form-data
      * form when files have been added). Since Swoole 6.3.0, it can also be a readable PHP stream resource (see method
-     * setData()), which is why no native type is declared for it here.
+     * setData()). PHP has no native type for a resource, so the property is declared as mixed here; the @var tag below
+     * lists the types it actually holds.
      *
      * @var string|array|resource|null
      * @see \Swoole\Coroutine\Http\Client::setData()
      * @see \Swoole\Coroutine\Http\Client::post()
      */
-    public $requestBody;
+    public mixed $requestBody = null;
 
     /**
      * The files to upload with the next request, as added using methods Client::addFile() and Client::addData(). Each
