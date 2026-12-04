@@ -194,8 +194,13 @@ class Client
     /**
      * Set options of the client object before connecting to a remote server.
      *
+     * The settings are only stored here; they get applied (and checked) when method connect() is called. Since Swoole
+     * 6.3.0, an invalid setting (e.g., an SSL certificate file that doesn't exist, an empty "package_eof", or a
+     * "bind_address" the client can't bind to) makes method connect() throw a \Swoole\Exception; before 6.3.0, it
+     * raised a fatal error (E_ERROR) or a warning instead.
+     *
      * @param array $settings Client settings, merged into any settings passed to previous calls of this method.
-     * @return bool TRUE if succeeds; otherwise FALSE.
+     * @return bool Always TRUE.
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
      */
     public function set(array $settings): bool
@@ -219,6 +224,7 @@ class Client
      *                       that only packets from that address are received.
      * @return bool TRUE if the connection is established (or a pooled connection is reused); otherwise FALSE, with
      *              property $errCode updated accordingly.
+     * @throws \Swoole\Exception When a setting passed to method set() is invalid (since Swoole 6.3.0).
      * @see \Swoole\Client::$reuse
      * @see \Swoole\Client::$errCode
      */

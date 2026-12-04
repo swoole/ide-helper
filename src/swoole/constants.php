@@ -395,6 +395,9 @@ define('SWOOLE_LOG_ROTATION_EVERY_MINUTE', 4);
 
 /*
  * Constants in this section are IPC modes.
+ *
+ * Constants SWOOLE_IPC_UNIXSOCK and SWOOLE_IPC_MSGQUEUE are not defined in native Windows builds of Swoole, which
+ * Swoole supports since 6.3.0.
  */
 define('SWOOLE_IPC_NONE', 0);
 define('SWOOLE_IPC_UNIXSOCK', 1); // IPC socket (aka Unix domain socket).
@@ -421,8 +424,11 @@ define('SWOOLE_IPC_SOCKET', 3); // Network socket.
  *
  * The two message-queue-based modes (2 and 3) cannot be used together with server setting "task_enable_coroutine".
  * Also, since Swoole 6.1.3, using either of them on a system where System V message queues are not available (e.g.,
- * when Swoole was built on a platform without that feature) makes method \Swoole\Server::set() raise a fatal error,
- * instead of failing later at runtime.
+ * when Swoole was built on a platform without that feature) makes method \Swoole\Server::set() fail right away
+ * (since Swoole 6.3.0, by throwing a \Swoole\Exception; before 6.3.0, by raising a fatal error), instead of
+ * failing later at runtime.
+ *
+ * These constants are not defined in native Windows builds of Swoole, which Swoole supports since 6.3.0.
  *
  * @see SWOOLE_IPC_MSGQUEUE
  * @see \Swoole\Server::set()
@@ -465,6 +471,9 @@ define('SWOOLE_IOURING_SQPOLL', 2); // Mirrors the kernel's IORING_SETUP_SQPOLL 
 /*
  * Types of supported locks in Swoole.
  *
+ * These constants are not defined in native Windows builds of Swoole (supported since 6.3.0), where class \Swoole\Lock
+ * isn't available either.
+ *
  * @see \Swoole\Lock
  */
 #ifdef HAVE_RWLOCK
@@ -485,6 +494,9 @@ define('SWOOLE_SPINLOCK', 5); # Supported only if the Spin Locks option is provi
  *
  * Note that values of these constants are not always the same in different operating systems. The values shown here
  * are for Linux only.
+ *
+ * Swoole never defines these constants in native Windows builds of Swoole (supported since 6.3.0), where class
+ * \Swoole\Process isn't available either.
  */
 // SIG_* constants. Please see your systems signal(7) man page for details of the default behavior of these signals.
 define('SIG_IGN', 1);
@@ -804,6 +816,9 @@ define('AI_NUMERICSERV', 1024); // The service must be given as a numeric port s
  *   - SWOOLE_MSGQUEUE_ORIENT: messages are labeled with the worker ID of the pushing process, and method
  *     \Swoole\Process::pop() only takes messages whose label matches the worker ID of the popping process.
  *
+ * These constants are not defined in native Windows builds of Swoole (supported since 6.3.0), where class
+ * \Swoole\Process isn't available either.
+ *
  * @see \Swoole\Process::useQueue()
  * @see \Swoole\Process::push()
  * @see \Swoole\Process::pop()
@@ -876,6 +891,8 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  */
 define('SWOOLE_HOOK_TCP', 2); // 2^1
 define('SWOOLE_HOOK_UDP', 4); // 2^2
+// Runtime hook flags SWOOLE_HOOK_UNIX and SWOOLE_HOOK_UDG (for Unix domain sockets) are not defined in native Windows
+// builds of Swoole, which Swoole supports since 6.3.0.
 define('SWOOLE_HOOK_UNIX', 8); // 2^3
 define('SWOOLE_HOOK_UDG', 16); // 2^4
 define('SWOOLE_HOOK_SSL', 32); // 2^5
@@ -1190,6 +1207,9 @@ define('TCP_INFO', 11); // @since 6.0.0
 
 /*
  * Constants in this section are used in Swoole servers.
+ *
+ * None of them (from SWOOLE_BASE to SWOOLE_WORKER_EXIT) is defined in native Windows builds of Swoole (supported since
+ * 6.3.0), where class \Swoole\Server isn't available either.
  */
 
 // Server modes. For details, please check documentation on property \Swoole\Server::$mode.

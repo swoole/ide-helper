@@ -69,7 +69,12 @@ class Coroutine
     /**
      * To set runtime configurations of coroutines.
      *
+     * Since Swoole 6.3.0, an invalid option (e.g., a size string that can't be parsed, a negative HTTP/2 setting, or an
+     * "exit_condition" that isn't callable) makes this method throw a \Swoole\Exception; before 6.3.0, it raised a
+     * warning or a fatal error (E_ERROR) instead.
+     *
      * @param array $options An array of runtime options, e.g., "max_coroutine", "hook_flags", "socket_timeout", "enable_preemptive_scheduler", etc.
+     * @throws \Swoole\Exception When an option is invalid (since Swoole 6.3.0).
      * @alias This method has an alias method \Swoole\Coroutine\Scheduler::set().
      * @see \Swoole\Coroutine\Scheduler::set()
      */
@@ -729,6 +734,8 @@ class Coroutine
      *
      * Please check documentation of method \Swoole\Coroutine\System::wait() for more details.
      *
+     * This method is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+     *
      * @param float $timeout The maximum time to wait (in seconds). If specified as a negative number (which is the
      *                       default), it waits indefinitely until a child process exits.
      * @return array|false Returns FALSE on failure; otherwise, returns an array with fields "pid", "code", and "signal" in it.
@@ -745,6 +752,8 @@ class Coroutine
      *
      * Please check documentation of method \Swoole\Coroutine\System::waitPid() for more details.
      *
+     * This method is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+     *
      * @param int $pid Process ID of the child process to wait for.
      * @param float $timeout The maximum time to wait (in seconds). If specified as a negative number (which is the
      *                       default), it waits indefinitely until the child process exits.
@@ -759,6 +768,10 @@ class Coroutine
 
     /**
      * Wait for given signal(s) with a timeout.
+     *
+     * Please check documentation of method \Swoole\Coroutine\System::waitSignal() for more details.
+     *
+     * This method is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
      *
      * @param int|array<int> $signals An integer or an array of integers representing the signal number(s).
      *                                Before Swoole 6.0.0, only integer is supported.

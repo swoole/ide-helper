@@ -519,10 +519,14 @@ class Socket
      *
      * @param array $settings An array of protocol options, e.g., "open_length_check", "package_length_type",
      *                        "package_length_offset", "package_body_offset", "package_max_length", "open_eof_check",
-     *                        "package_eof", and "open_ssl". It can't be an empty array. Since Swoole 6.2.4, leaving
-     *                        "package_max_length" out keeps its current value; before 6.2.4, leaving it out reset it
-     *                        to the default of 2 MB on every call.
-     * @return bool Returns TRUE if succeeds; otherwise FALSE.
+     *                        "package_eof", and "open_ssl". Since Swoole 6.3.0, it can be an empty array (which
+     *                        changes nothing); before 6.3.0, an empty array made the method fail with FALSE
+     *                        returned. Since Swoole 6.2.4, leaving "package_max_length" out keeps its current value;
+     *                        before 6.2.4, leaving it out reset it to the default of 2 MB on every call.
+     * @return bool Returns TRUE if succeeds; otherwise FALSE. Since Swoole 6.3.0, an invalid setting (e.g., an empty
+     *              "package_eof", an unknown "package_length_type", or an SSL certificate file that doesn't exist)
+     *              throws a \Swoole\Exception instead; before 6.3.0, it raised a warning or a fatal error (E_ERROR).
+     * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\Socket::recvPacket()
      * @since 4.4.0
      */

@@ -256,6 +256,11 @@ class Client
      * request in property $stats, and setting "lowercase_header" no longer exists (header names are always converted to
      * lowercase, see property $headers).
      *
+     * Since Swoole 6.3.0, an invalid setting (e.g., a negative "max_retries", a "write_func" that isn't callable, or an
+     * SSL certificate file that doesn't exist once the client is connected) makes this method throw a
+     * \Swoole\Exception, and the settings given aren't merged into property $setting. Before 6.3.0, such a setting
+     * was reported with a warning at most, the method still returned TRUE, and the settings were merged anyway.
+     *
      * @param array $settings Client settings, e.g., "timeout", "keep_alive", "websocket_mask", "websocket_compression",
      *                        "http_compression", "body_decompression", "collect_stats", "write_func" (a callback of
      *                        the form function ($client, string $data) that receives the response body piece by
@@ -263,7 +268,10 @@ class Client
      *                        socket options. Since Swoole 6.2.4, when "body_decompression" is on and the server
      *                        compressed the response, the pieces handed to "write_func" are decompressed first;
      *                        before 6.2.4, the callback received the raw compressed bytes.
-     * @return bool Return TRUE on success; return FALSE when an empty array is given.
+     * @return bool Always TRUE since Swoole 6.3.0, even when an empty array is given (an invalid setting throws
+     *              instead, as described above); before 6.3.0, FALSE was returned (and nothing was changed) for an
+     *              empty array.
+     * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\Http\Client::$setting
      */
     public function set(array $settings): bool

@@ -158,7 +158,12 @@ class Pool
      *     of seconds with a SIGKILL signal. When 0 is set, worker processes are never force killed. Added in Swoole
      *     6.0.1.
      *
+     * Since Swoole 6.3.0, an invalid setting (e.g., a negative \Swoole\Constant::OPTION_MAX_PACKAGE_SIZE, or a size
+     * string that can't be parsed) makes this method throw a \Swoole\Exception; before 6.3.0, it raised a warning (or,
+     * for a size string that can't be parsed, a fatal error) instead.
+     *
      * @param array $settings Runtime options, as described above.
+     * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
      * @see \Swoole\Constant::OPTION_ENABLE_COROUTINE
      * @see \Swoole\Constant::OPTION_ENABLE_MESSAGE_BUS
      * @see \Swoole\Constant::OPTION_MAX_PACKAGE_SIZE

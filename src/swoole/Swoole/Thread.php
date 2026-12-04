@@ -41,6 +41,8 @@ final class Thread
      * Scheduling policy for methods \Swoole\Thread::setPriority() and \Swoole\Thread::getPriority(): the operating
      * system's standard time-sharing policy, which is the default for regular threads.
      *
+     * This constant isn't defined in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+     *
      * @see \Swoole\Thread::setPriority()
      * @see \Swoole\Thread::getPriority()
      * @see https://man7.org/linux/man-pages/man7/sched.7.html
@@ -51,6 +53,8 @@ final class Thread
      * Scheduling policy for methods \Swoole\Thread::setPriority() and \Swoole\Thread::getPriority(): the
      * first-in-first-out real-time policy, under which a thread keeps running until it blocks or a higher-priority
      * thread becomes runnable. Using it usually requires elevated (root) privileges.
+     *
+     * This constant isn't defined in native Windows builds of Swoole, which Swoole supports since 6.3.0.
      *
      * @see \Swoole\Thread::setPriority()
      * @see \Swoole\Thread::getPriority()
@@ -63,6 +67,8 @@ final class Thread
      * real-time policy, which behaves like Thread::SCHED_FIFO except that each thread is only allowed to run for a
      * limited time slice before the next thread of the same priority gets a turn. Using it usually requires elevated
      * (root) privileges.
+     *
+     * This constant isn't defined in native Windows builds of Swoole, which Swoole supports since 6.3.0.
      *
      * @see \Swoole\Thread::setPriority()
      * @see \Swoole\Thread::getPriority()
@@ -296,8 +302,8 @@ final class Thread
     /**
      * Set CPU affinity of the current thread (the thread the call is made from).
      *
-     * This method is available only on some operating systems that support CPU affinity. It's not available on Windows
-     * or macOS.
+     * This method is available only on operating systems that support CPU affinity, e.g., Linux, FreeBSD, and (since
+     * Swoole 6.3.0, the first release with native Windows builds) Windows. It's not available on macOS.
      *
      * @param array<int> $cpu_settings IDs of the CPU cores the thread is allowed to run on, starting from 0. An ID
      *                                 beyond the last CPU core, or (since Swoole 6.2.4) a negative one, makes the
@@ -313,8 +319,8 @@ final class Thread
     /**
      * Get CPU affinity of the current thread (the thread the call is made from).
      *
-     * This method is available only on some operating systems that support CPU affinity. It's not available on Windows
-     * or macOS.
+     * This method is available only on operating systems that support CPU affinity, e.g., Linux, FreeBSD, and (since
+     * Swoole 6.3.0, the first release with native Windows builds) Windows. It's not available on macOS.
      *
      * @return array<int> An array of integers representing the affinity mask of current thread. Despite the return
      *                    type declared, FALSE is returned at run time (with an E_WARNING level error thrown out) when
@@ -332,9 +338,14 @@ final class Thread
      * has and changes its priority only. Before 6.2.4, leaving it out made Swoole ask the operating system for an
      * invalid scheduling policy, so the call always failed; pass both parameters explicitly on older versions.
      *
-     * @param int $priority The new scheduling priority. What counts as a valid value depends on the scheduling policy.
+     * In native Windows builds of Swoole (supported since 6.3.0), parameter $policy is ignored, and $priority is a level
+     * from 0 (idle) to 6 (time-critical), with 3 being normal; a value below 0 or above 6 is treated as 0 or 6. The
+     * method returns FALSE without raising a warning when Windows refuses the change.
+     *
+     * @param int $priority The new scheduling priority. What counts as a valid value depends on the scheduling policy
+     *                      (and on Windows, it's a level from 0 to 6, as described above).
      * @param int $policy The scheduling policy to use, one of the \Swoole\Thread::SCHED_* constants; -1 (the default)
-     *                    keeps the current policy, as described above.
+     *                    keeps the current policy, as described above. Ignored on Windows.
      * @return bool Returns true on success or false on failure.
      * @see \Swoole\Thread::getPriority()
      * @see https://linux.die.net/man/3/pthread_setschedparam
@@ -346,10 +357,19 @@ final class Thread
     /**
      * Get scheduling policy and priority of the current thread (the thread the call is made from).
      *
-     * @return array{policy: int, priority: int} An array containing the scheduling policy and priority of the thread.
-     *                                           Despite the return type declared, FALSE is returned at run time (with
-     *                                           an E_WARNING level error thrown out) when the underlying system call
-     *                                           fails.
+     * In native Windows builds of Swoole (supported since 6.3.0), the array holds four elements instead of two:
+     *   - "policy" and "process_priority_class": the Windows priority class of the whole process (e.g., 0x20 for
+     *     NORMAL_PRIORITY_CLASS).
+     *   - "thread_priority": the Windows priority level of the thread, from -15 (idle) to 15 (time-critical), with 0
+     *     being normal.
+     *   - "priority": a single number combining the two, from -20 to 25, with 0 meaning a normal thread in a normal
+     *     process.
+     * Note that these values aren't on the same scale as the 0 to 6 levels method setPriority() takes on Windows.
+     *
+     * @return array<string, int> An array with elements "policy" and "priority" (plus two more elements on Windows,
+     *                            as described above). Despite the return type declared, FALSE is returned at run time
+     *                            (with an E_WARNING level error thrown out) when the underlying system call fails.
+     * @see https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities
      * @see \Swoole\Thread::setPriority()
      * @see https://linux.die.net/man/3/pthread_getschedparam
      */

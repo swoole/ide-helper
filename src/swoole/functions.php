@@ -59,8 +59,9 @@ function swoole_async_dns_lookup_coro(string $domain_name, float $timeout = 60, 
 }
 
 /**
- * Sets global runtime settings. It has to be called before the event loop is created; otherwise a fatal error is
- * raised.
+ * Sets global runtime settings. It has to be called before the event loop is created; otherwise, since Swoole 6.3.0, a
+ * \Swoole\Exception is thrown (before 6.3.0, a fatal error was raised instead). Since Swoole 6.3.0, an invalid
+ * setting (e.g., a size string that can't be parsed) throws a \Swoole\Exception as well.
  *
  * Besides the settings listed below, this function also accepts the global settings and the asynchronous I/O settings
  * shared with method \Swoole\Coroutine::set(), e.g., "log_file", "log_level", "dns_server", "socket_timeout",
@@ -93,7 +94,10 @@ function swoole_async_dns_lookup_coro(string $domain_name, float $timeout = 60, 
  *                        enabled. Enabled by default; disabling it turns off automatic coroutine creation in
  *                        callbacks.
  *
- * @return bool Returns true on success. Returns false when the settings cannot be applied (e.g. invalid arguments).
+ * @return bool Always TRUE: since Swoole 6.3.0, settings that can't be applied make the function throw a
+ *              \Swoole\Exception instead, as described above.
+ * @throws \Swoole\Exception When the event loop has already been created, or when a setting is invalid (since Swoole
+ *                           6.3.0).
  * @see \Swoole\Coroutine::set()
  * @see SWOOLE_HOOK_FILE
  */

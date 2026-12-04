@@ -140,11 +140,19 @@ class Client
      * Set options of the client, e.g., protocol-framing settings like "open_eof_check" or "open_length_check", or
      * SSL options like "ssl_cert_file".
      *
-     * The settings are merged into any settings passed to previous calls of this method.
+     * The settings are merged into any settings passed to previous calls of this method. Before the client connects,
+     * they are only stored, and get applied (and checked) when method connect() is called; once connected, they are
+     * applied to the connection right away.
      *
-     * @param array $settings Client settings.
-     * @return bool TRUE if succeeds; otherwise FALSE (e.g., when an empty array is given, or when applying the
-     *              settings to an already-created socket fails).
+     * Since Swoole 6.3.0, an invalid setting (e.g., an SSL certificate file that doesn't exist, or an empty
+     * "package_eof") makes this method, or method connect() when the settings are applied there, throw a
+     * \Swoole\Exception, and the settings given aren't merged into property $setting. Before 6.3.0, such a setting
+     * either raised a warning (with FALSE returned) or a fatal error (E_ERROR), and the settings were merged anyway.
+     *
+     * @param array $settings Client settings. Since Swoole 6.3.0, an empty array is accepted (it changes nothing);
+     *                        before 6.3.0, it made the method return FALSE.
+     * @return bool Always TRUE since Swoole 6.3.0 (an invalid setting throws instead, as described above).
+     * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\Client::$setting
      */
     public function set(array $settings): bool

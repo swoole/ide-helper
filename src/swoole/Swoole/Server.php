@@ -499,8 +499,15 @@ class Server
      * \Swoole\Server::$setting, and are applied to the primary port ($this->ports[0]) as well; to change port-level
      * settings of another port, call method \Swoole\Server\Port::set() on that port instead.
      *
+     * Since Swoole 6.3.0, an invalid setting (e.g., a size string that can't be parsed, a negative size, an
+     * "upload_tmp_dir" that can't be created, or option "dispatch_func" outside of SWOOLE_PROCESS mode) makes this
+     * method throw a \Swoole\Exception; so does calling it after the server has been started. Before 6.3.0, most
+     * invalid settings raised a fatal error (E_ERROR) or a warning instead, and calling it after the server had been
+     * started raised a warning with FALSE returned.
+     *
      * @param array $settings Settings as key-value pairs. Keys are option names; class \Swoole\Constant contains most of them declared as constants with an "OPTION_" prefix.
-     * @return bool Returns true on success. Returns false if the server has already been started, or (in the SWOOLE_THREAD mode) when called in a thread not related to the server.
+     * @return bool Returns true on success. Returns false (in the SWOOLE_THREAD mode) when called in a thread not related to the server.
+     * @throws \Swoole\Exception When a setting is invalid, or when the server has already been started (since Swoole 6.3.0).
      * @see \Swoole\Server::$setting
      * @see \Swoole\Server\Port::set()
      * @see \Swoole\Constant
@@ -517,10 +524,14 @@ class Server
      *
      * - All the event callback functions and all the listening ports must be registered/added before calling this
      *   method.
-     * - If the server fails to start, a fatal error (E_ERROR) is raised instead of false being returned.
+     * - Since Swoole 6.3.0, if the server can't be set up or fails to start (e.g., a required callback such as
+     *   "Receive" or "Request" is missing, or the settings of a port can't be applied), a \Swoole\Exception is thrown.
+     *   Before 6.3.0, a fatal error (E_ERROR) was raised instead.
      *
-     * @return bool Returns true when the server is shut down. Returns false if the server has already been started or
-     *              shut down, or if an event loop has already been created in the current process.
+     * @return bool Returns true when the server is shut down. Returns false, with a warning raised, if the server has
+     *              already been started or shut down, or if an event loop has already been created in the current
+     *              process.
+     * @throws \Swoole\Exception When the server can't be set up or fails to start (since Swoole 6.3.0).
      * @see \Swoole\Server::shutdown()
      */
     public function start(): bool

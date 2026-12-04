@@ -197,6 +197,8 @@ class System
      * This method is a coroutine-friendly replacement of function \pcntl_wait(): the calling coroutine yields until a
      * child process (e.g., one created through class \Swoole\Process) exits, without blocking the process.
      *
+     * This method is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+     *
      * @param float $timeout The maximum time to wait (in seconds). If specified as a negative number (which is the
      *                       default), it waits indefinitely until a child process exits.
      * @return array|false Returns FALSE on failure (e.g., when there is no child process to wait for, or when no child
@@ -219,6 +221,8 @@ class System
      *
      * This method works the same way as method \Swoole\Coroutine\System::wait(), except that it waits for a specific
      * child process instead of any of them.
+     *
+     * This method is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
      *
      * @param int $pid Process ID of the child process to wait for.
      * @param float $timeout The maximum time to wait (in seconds). If specified as a negative number (which is the
@@ -246,6 +250,8 @@ class System
      * each signal gets back the handler it had before the call (e.g., the one Swoole installs for SIGTERM in the worker
      * processes of a server); before 6.2.5, the signals were left with no handler at all once the method returned, even
      * one Swoole had been handling internally before the call.
+     *
+     * This method is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
      *
      * @param int|array<int> $signals An integer or an array of integers representing the signal number(s).
      *                                Before Swoole 6.0.0, only integer is supported. Since Swoole 6.2.5, the whole list

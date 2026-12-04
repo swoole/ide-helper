@@ -74,7 +74,12 @@ final class Scheduler
     /**
      * To set runtime configurations of coroutines.
      *
+     * Since Swoole 6.3.0, an invalid option (e.g., a size string that can't be parsed, a negative HTTP/2 setting, or an
+     * "exit_condition" that isn't callable) makes this method throw a \Swoole\Exception; before 6.3.0, it raised a
+     * warning or a fatal error (E_ERROR) instead.
+     *
      * @param array $settings An array of runtime options, e.g., "max_coroutine", "hook_flags", "socket_timeout", "enable_preemptive_scheduler", etc.
+     * @throws \Swoole\Exception When an option is invalid (since Swoole 6.3.0).
      * @alias This method is an alias of method \Swoole\Coroutine::set().
      * @see \Swoole\Coroutine::set()
      */

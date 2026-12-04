@@ -142,8 +142,13 @@ class Client
      * The settings are merged into any settings passed to previous calls of this method, and can be changed both
      * before and after connecting.
      *
+     * Since Swoole 6.3.0, an invalid setting (e.g., an SSL certificate file that doesn't exist once the client is
+     * connected) makes this method throw a \Swoole\Exception, and the settings given aren't merged into property
+     * $setting. Before 6.3.0, such a setting was reported with a warning at most, and the settings were merged anyway.
+     *
      * @param array $settings Client settings.
-     * @return bool Always TRUE.
+     * @return bool Always TRUE (since Swoole 6.3.0, an invalid setting throws instead, as described above).
+     * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\Http2\Client::$setting
      */
     public function set(array $settings): bool
