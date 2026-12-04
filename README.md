@@ -148,6 +148,13 @@ works as described:
   option take effect in `Swoole\Coroutine::gethostbyname()`: `--enable-cares` (since Swoole 4.7.0).
 * Debug logging, reported by the `SWOOLE_DEBUG` constant (`true` in such a build, `false` otherwise):
   `--enable-debug-log` (since Swoole 4.2.11).
+* Trace logging, i.e. log messages of level `SWOOLE_LOG_TRACE` for the parts of Swoole chosen with the `SWOOLE_TRACE_*`
+  flags (setting `trace_flags`): `--enable-trace-log` (since Swoole 4.3.2), or `--enable-debug-log`, which turns it on
+  as well (since Swoole 4.5.3).
+* Brotli and Zstandard compression of HTTP messages (the `br` and `zstd` encodings, in the HTTP servers and the coroutine
+  HTTP client), and the `SWOOLE_HAVE_BROTLI` constant: Brotli is built in automatically when the build finds the brotli
+  library, unless `--disable-brotli` is given (`--enable-brotli` makes it required, and `--with-brotli-dir` points the
+  build at a specific installation); Zstandard needs `--enable-zstd` (all since Swoole 6.0.0).
 * A coroutine-friendly copy of PHP 8.4's `ftp` extension compiled into Swoole in place of the original: the `ftp_*()`
   functions (`ftp_ssl_connect()` included), the `FTP\Connection` class, and the `FTP_*` constants:
   `--enable-swoole-ftp` (since Swoole 6.2.0).

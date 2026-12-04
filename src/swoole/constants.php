@@ -33,6 +33,11 @@ define('SWOOLE_DEBUG', false);
  *     so HTTP requests/responses can be compressed and decompressed.
  *   - SWOOLE_HAVE_ZLIB: the zlib library (for gzip/deflate compression) is built in.
  *   - SWOOLE_HAVE_BROTLI: the brotli library (for Brotli compression) is built in.
+ *
+ * zlib is picked up whenever it is found at build time. Brotli is picked up the same way, unless Swoole is installed
+ * with the "--disable-brotli" configuration option; the "--enable-brotli" option makes it required instead, and the
+ * "--with-brotli-dir" option points the build at a specific installation of it. Zstandard (zstd) compression is built
+ * in only when Swoole is installed with the "--enable-zstd" option; there is no constant telling whether it is.
  */
 #ifdef SW_HAVE_COMPRESSION
 define('SWOOLE_HAVE_COMPRESSION', true);
@@ -313,7 +318,19 @@ define('SWOOLE_ERROR_CO_TIMEDOUT', 10018);
  */
 define('SWOOLE_ERROR_CO_SOCKET_CLOSE_WAIT', 10019);
 
-// Trace log types (server related).
+/*
+ * Trace log types. They are bit flags, to be combined and passed through setting "trace_flags" (e.g., of method
+ * \Swoole\Server::set()), together with setting "log_level" set to SWOOLE_LOG_TRACE, to choose which parts of Swoole
+ * write trace messages to the log.
+ *
+ * Trace messages exist only when Swoole is installed with the "--enable-trace-log" configuration option, or with the
+ * "--enable-debug-log" option, which turns trace logging on as well. In other builds, these constants are still
+ * defined, but setting them has no visible effect.
+ *
+ * Trace log types (server related) come first.
+ *
+ * @see SWOOLE_LOG_TRACE
+ */
 define('SWOOLE_TRACE_SERVER', 2); // 2^1
 define('SWOOLE_TRACE_CLIENT', 4); // 2^2
 define('SWOOLE_TRACE_BUFFER', 8); // 2^3
@@ -377,7 +394,18 @@ define('SWOOLE_TRACE_CO_SSH2', 137438953472); // 2^37
 define('SWOOLE_TRACE_THREAD', 1099511627776); // 2^40
 define('SWOOLE_TRACE_ALL', 9223372036854775807); // 2^63 - 1
 
-// Log levels.
+/*
+ * Log levels, for setting "log_level" (e.g., of method \Swoole\Server::set()). Messages below the level set are not
+ * written to the log.
+ *
+ * Swoole writes debug messages (level SWOOLE_LOG_DEBUG) only when it is installed with the "--enable-debug-log"
+ * configuration option, and trace messages (level SWOOLE_LOG_TRACE) only when it is installed with the
+ * "--enable-trace-log" or "--enable-debug-log" option; see the SWOOLE_TRACE_* constants for choosing which trace
+ * messages to write.
+ *
+ * @see SWOOLE_DEBUG
+ * @see SWOOLE_TRACE_ALL
+ */
 define('SWOOLE_LOG_DEBUG', 0);
 define('SWOOLE_LOG_TRACE', 1);
 define('SWOOLE_LOG_INFO', 2);
