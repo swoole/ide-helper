@@ -240,11 +240,13 @@ class Coroutine
      * @param float $timeout The time limit in seconds. Fractions are honored since Swoole 6.2.4 (e.g., 0.5 means half a
      *                       second; anything below 0.001 counts as 0.001). Before 6.2.4, the fractional part was
      *                       dropped, so the limit was effectively whole seconds (1.5 behaved like 1), and a value
-     *                       below 1 set no limit at all, with a warning raised. When 0 or a negative number is given,
-     *                       no limit is set and FALSE is returned; before 6.2.4, a negative number raised a warning
-     *                       and returned TRUE without setting a limit.
-     * @return bool Returns TRUE when the time limit is set, or FALSE when $timeout is 0 or negative (before Swoole
-     *              6.2.4, FALSE was returned for 0 only).
+     *                       below 1 set no limit at all, with a warning raised. Since Swoole 6.3.0, passing 0 removes
+     *                       the limit set earlier on the calling coroutine (if any) and returns TRUE; before 6.3.0, 0
+     *                       left any earlier limit in place and returned FALSE. When a negative number is given, no
+     *                       limit is set and FALSE is returned; before 6.2.4, a negative number raised a warning and
+     *                       returned TRUE without setting a limit.
+     * @return bool Returns TRUE when the time limit is set (or, since Swoole 6.3.0, removed by passing 0), or FALSE when
+     *              $timeout is negative (or, before 6.3.0, 0).
      * @see \Swoole\Coroutine\TimeoutException
      * @see \Swoole\Coroutine::cancel()
      * @since 6.2.0

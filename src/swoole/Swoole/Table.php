@@ -431,7 +431,7 @@ class Table implements \Iterator, \Countable
      * This method is an alias of method \Swoole\Table::del(); please check that method for details, including a
      * warning about deleting rows while traversing the table.
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @return bool Returns TRUE on success, FALSE if the key doesn't exist.
      * @alias Alias of method \Swoole\Table::del().
      * @see \Swoole\Table::del()
@@ -506,6 +506,11 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::decr().
      *
+     * The signature of this method changed in Swoole 6.3.0 (only the return type declared by Swoole changed; FALSE was
+     * returned on failure before 6.3.0 all the same):
+     *   - before: public function incr(string $key, string $column, int|float $incrby = 1): int|float
+     *   - now:    public function incr(string $key, string $column, int|float $incrby = 1): int|float|false
+     *
      * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string $column Column name. The column must exist and must be of type Table::TYPE_INT or
      *                       Table::TYPE_FLOAT; otherwise, a warning ("column[...] does not exist" or "can't execute
@@ -513,9 +518,7 @@ class Table implements \Iterator, \Countable
      *                       is returned.
      * @param int|float $incrby The value to increment by. It's cast to an integer for columns of type Table::TYPE_INT,
      *                          and to a float for columns of type Table::TYPE_FLOAT.
-     * @return int|float|false The new value of the column, or FALSE on failure. (Before Swoole 6.3.0, the return type
-     *                         declared by Swoole was int|float, although FALSE was returned on failure all the same;
-     *                         since 6.3.0, it's declared as int|float|false.)
+     * @return int|float|false The new value of the column, or FALSE on failure.
      * @see \Swoole\Table::decr()
      */
     public function incr(string $key, string $column, int|float $incrby = 1): int|float|false
@@ -529,9 +532,8 @@ class Table implements \Iterator, \Countable
      * for string columns), thus the column is decremented from 0. Since Swoole 6.3.0, the column is checked before
      * the row is created, so a call that fails because of the column leaves the table untouched. Before 6.3.0, the
      * row was created first, so it stayed in the table even when the column didn't exist, with its columns holding
-     * whatever its memory happened to contain. There is no lower
-     * bound: the new value simply goes negative when the decrement is greater than the current value, for both
-     * Table::TYPE_INT and Table::TYPE_FLOAT columns.
+     * whatever its memory happened to contain. There is no lower bound: the new value simply goes negative when the
+     * decrement is greater than the current value, for both Table::TYPE_INT and Table::TYPE_FLOAT columns.
      *
      * This method also fails with warning "unable to allocate memory" and returns FALSE when a new row has to be
      * created but the memory reserved for hash conflicts is used up (see the $conflict_proportion parameter of the
@@ -540,6 +542,11 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::incr().
      *
+     * The signature of this method changed in Swoole 6.3.0 (only the return type declared by Swoole changed; FALSE was
+     * returned on failure before 6.3.0 all the same):
+     *   - before: public function decr(string $key, string $column, int|float $incrby = 1): int|float
+     *   - now:    public function decr(string $key, string $column, int|float $incrby = 1): int|float|false
+     *
      * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string $column Column name. The column must exist and must be of type Table::TYPE_INT or
      *                       Table::TYPE_FLOAT; otherwise, a warning ("column[...] does not exist" or "can't execute
@@ -547,9 +554,7 @@ class Table implements \Iterator, \Countable
      *                       is returned.
      * @param int|float $incrby The value to decrement by. It's cast to an integer for columns of type Table::TYPE_INT,
      *                          and to a float for columns of type Table::TYPE_FLOAT.
-     * @return int|float|false The new value of the column, or FALSE on failure. (Before Swoole 6.3.0, the return type
-     *                         declared by Swoole was int|float, although FALSE was returned on failure all the same;
-     *                         since 6.3.0, it's declared as int|float|false.)
+     * @return int|float|false The new value of the column, or FALSE on failure.
      * @see \Swoole\Table::incr()
      */
     public function decr(string $key, string $column, int|float $incrby = 1): int|float|false

@@ -505,6 +505,18 @@ class Server
      * invalid settings raised a fatal error (E_ERROR) or a warning instead, and calling it after the server had been
      * started raised a warning with FALSE returned.
      *
+     * Since Swoole 6.3.0, setting "service_name" makes the server register itself under that name with a service
+     * registry through a name resolver (e.g., \Swoole\NameResolver\Consul or \Swoole\NameResolver\Nacos) once it
+     * starts, keep the registration alive with periodic heartbeats, and remove it when the server shuts down. Related
+     * settings: "service_resolver" (the \Swoole\NameResolver object to use; when left out, the one resolver passed
+     * through coroutine option "name_resolver" that accepts the name is used), "service_address" and "service_port"
+     * (the address announced, defaulting to the host and port of the server; an explicit IP address is required when
+     * listening on a wildcard address such as 0.0.0.0, or on a Unix socket), "service_options" (an array handed to the
+     * resolver), and "service_heartbeat_interval" (in seconds; 5 by default). An invalid combination of these settings
+     * makes the server fail with an \InvalidArgumentException once it starts. This feature is implemented in the PHP
+     * library bundled with Swoole, so it requires PHP configuration setting swoole.enable_library to be on (the
+     * default).
+     *
      * @param array $settings Settings as key-value pairs. Keys are option names; class \Swoole\Constant contains most of them declared as constants with an "OPTION_" prefix.
      * @return bool Returns true on success. Returns false (in the SWOOLE_THREAD mode) when called in a thread not related to the server.
      * @throws \Swoole\Exception When a setting is invalid, or when the server has already been started (since Swoole 6.3.0).

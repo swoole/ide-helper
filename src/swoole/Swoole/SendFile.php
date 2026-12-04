@@ -54,6 +54,10 @@ final class SendFile
      * (e.g., the file doesn't exist, or the offset/length given exceeds its size), the file is left untouched. This is
      * handy for files generated just to be sent, e.g., a temporary report, so there is no need to call unlink() on it
      * afterwards.
+     *
+     * Once method \Swoole\Http\Response::sendfile() has taken such an object (with this property set to TRUE) past its
+     * checks, passing the object to a sendfile() method again with this property still set to TRUE throws an \Error,
+     * since the file belongs to that earlier transfer now.
      */
     public bool $deleteAfterSend = false;
 

@@ -120,6 +120,17 @@ final class Server
      * \Swoole\Exception; before 6.3.0 (starting from 6.2.3), an invalid protocol setting made it fail with FALSE
      * returned instead.
      *
+     * Since Swoole 6.3.0, setting "service_name" makes the server register itself under that name with a service
+     * registry through a name resolver (e.g., \Swoole\NameResolver\Consul or \Swoole\NameResolver\Nacos) once it
+     * starts, keep the registration alive with periodic heartbeats, and remove it when the server shuts down. Related
+     * settings: "service_resolver" (the \Swoole\NameResolver object to use; when left out, the one resolver passed
+     * through coroutine option "name_resolver" that accepts the name is used), "service_address" and "service_port"
+     * (the address announced, defaulting to the host and port of the server; an explicit IP address is required when
+     * listening on a wildcard address such as 0.0.0.0, or on a Unix socket), "service_options" (an array handed to the
+     * resolver), and "service_heartbeat_interval" (in seconds; 5 by default). An invalid combination of these settings
+     * makes method Server::start() throw an \InvalidArgumentException. This feature is implemented in the PHP library
+     * bundled with Swoole, so it requires PHP configuration setting swoole.enable_library to be on (the default).
+     *
      * @param array $settings Settings to update, e.g., "http_parse_cookie", "http_parse_post", "http_parse_files",
      *                        "http_compression", "upload_tmp_dir", and protocol options of the underlying socket.
      * @return bool Always TRUE since Swoole 6.3.0, even when an empty array is given; before 6.3.0, FALSE was returned
