@@ -604,9 +604,11 @@ class Coroutine
      *                      - If TRUE (enabled), a random address is returned.
      *                      - If FALSE (disabled, the default), the first address is returned.
      *                      The result is cached in memory for 60 seconds by default. The expiration time can be
-     *                      configured through runtime option \Swoole\Constant::OPTION_DNS_CACHE_REFRESH_TIME. Note that
-     *                      the cache is keyed by the domain name only: an address cached by an AF_INET lookup is also
-     *                      returned for an AF_INET6 lookup of the same domain name (and vice versa) until it expires.
+     *                      configured through runtime option \Swoole\Constant::OPTION_DNS_CACHE_REFRESH_TIME. Since
+     *                      Swoole 6.3.0, AF_INET and AF_INET6 lookups of the same domain name are cached separately.
+     *                      Before 6.3.0, the cache was keyed by the domain name only, so an address cached by an
+     *                      AF_INET lookup was also returned for an AF_INET6 lookup of the same domain name (and vice
+     *                      versa) until it expired.
      *                      When failed, function swoole_last_error() can be used to get the error code. Here are some
      *                      common errors:
      *                      - SWOOLE_ERROR_DNSLOOKUP_RESOLVE_FAILED: The domain name can not be resolved.

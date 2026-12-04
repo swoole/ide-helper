@@ -78,9 +78,12 @@ final class ArrayList implements \ArrayAccess, \Countable
      *
      * @param mixed $key Index to store the element at. It must be an integer (or a value convertible to one) between
      *                   0 and the current size of the list; when it equals the size of the list (or NULL is given,
-     *                   as in `$list[] = $value`), the element is appended to the end of the list.
+     *                   as in `$list[] = $value`), the element is appended to the end of the list. An index of -1
+     *                   appends the element as well.
      * @param mixed $value The element to store.
-     * @throws \Swoole\Exception When the index is out of range (greater than the current size of the list).
+     * @throws \Swoole\Exception When the index is out of range: greater than the current size of the list, or (since
+     *                           Swoole 6.3.0) lower than -1. Before Swoole 6.3.0, an index lower than -1 wasn't
+     *                           rejected.
      * @see \ArrayAccess::offsetSet()
      * @see https://www.php.net/manual/en/arrayaccess.offsetset.php
      * {@inheritDoc}
@@ -93,7 +96,8 @@ final class ArrayList implements \ArrayAccess, \Countable
      * Remove the element at the given index, i.e., what `unset($list[$key])` does. The elements after it are shifted
      * down by one position, so the list stays a gapless, consecutively-indexed list.
      *
-     * @param mixed $key Index of the element to remove. It must be an integer (or a value convertible to one).
+     * @param mixed $key Index of the element to remove. It must be an integer (or a value convertible to one). Since
+     *                   Swoole 6.3.0, an index that doesn't exist in the list is silently ignored.
      * @see \ArrayAccess::offsetUnset()
      * @see https://www.php.net/manual/en/arrayaccess.offsetunset.php
      * {@inheritDoc}
@@ -122,7 +126,8 @@ final class ArrayList implements \ArrayAccess, \Countable
      * @param mixed $key Index of the element to update.
      * @param mixed $value The amount to add. The default value is 1.
      * @return mixed The new value of the element (an integer, or a float when the stored value is a float).
-     * @throws \Swoole\Exception When the index is out of range.
+     * @throws \Swoole\Exception When the index is out of range, i.e., lower than -1 (since Swoole 6.3.0) or greater
+     *                           than the current size of the list (-1 and NULL append a new element).
      */
     public function incr(mixed $key, mixed $value = 1): mixed
     {
@@ -137,7 +142,8 @@ final class ArrayList implements \ArrayAccess, \Countable
      * @param mixed $key Index of the element to update.
      * @param mixed $value The amount to subtract. The default value is 1.
      * @return mixed The new value of the element (an integer, or a float when the stored value is a float).
-     * @throws \Swoole\Exception When the index is out of range.
+     * @throws \Swoole\Exception When the index is out of range, i.e., lower than -1 (since Swoole 6.3.0) or greater
+     *                           than the current size of the list (-1 and NULL append a new element).
      */
     public function decr(mixed $key, mixed $value = 1): mixed
     {

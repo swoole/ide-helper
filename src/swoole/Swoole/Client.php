@@ -218,6 +218,8 @@ class Client
      * @param string $host Server host name or IP address (or socket path for Unix domain sockets). Host names are
      *                     resolved automatically.
      * @param int $port Server port. Not needed for Unix domain sockets.
+     *                  For a TCP client, a port below 0 or above 65535 makes this method emit a warning
+     *                  ("The port is invalid") and return FALSE.
      * @param float $timeout Connection timeout in seconds. Default: 0.5 seconds.
      * @param int $sock_flag Extra connection flag. For TCP sockets, a non-zero value makes the connect call
      *                       non-blocking; for UDP sockets, a value of 1 binds the socket to the remote address so
@@ -278,7 +280,8 @@ class Client
      *
      * @param string $filename Path of the file to send. It cannot be empty.
      * @param int $offset Offset in bytes from where to start reading the file. Default: 0 (the beginning of the file).
-     * @param int $length Number of bytes to send. Default: 0 (until the end of the file).
+     * @param int $length Number of bytes to send. Default: 0 (until the end of the file). Since Swoole 6.3.0, a
+     *                    negative offset or length makes this method emit a warning and return FALSE.
      * @return bool TRUE if the whole file (or requested portion) is sent; otherwise FALSE, with property $errCode
      *              updated accordingly.
      */

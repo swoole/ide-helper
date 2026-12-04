@@ -165,6 +165,8 @@ class Client
      * @param string $host Server host name or IP address (or socket path for Unix domain sockets). Host names are
      *                     resolved automatically.
      * @param int $port Server port. Not needed for Unix domain sockets.
+     *                  For a TCP client, a port outside the range 1 to 65535 makes this method emit a warning
+     *                  ("The port is invalid") and return FALSE.
      * @param float $timeout Timeout in seconds. It applies to the connection attempt itself, and is then used as
      *                       the default read/write timeout of the connection. A value of 0 means keeping the
      *                       timeout already in effect: the one set through method set() (options "timeout",
@@ -204,7 +206,8 @@ class Client
      * Unlike recv(), this method doesn't suspend the current coroutine: it returns immediately with whatever data
      * is already available. A later recv() call still returns the same data.
      *
-     * @param int $length Maximum number of bytes to peek at.
+     * @param int $length Maximum number of bytes to peek at. Since Swoole 6.3.0, it must be greater than 0; otherwise
+     *                    a warning is emitted and FALSE is returned.
      * @return string|false The data currently available (up to $length bytes; possibly an empty string when the
      *                      peer has closed the connection) on success; otherwise FALSE, with properties $errCode
      *                      and $errMsg updated accordingly (e.g., EAGAIN when nothing is available to peek at yet).
@@ -234,7 +237,8 @@ class Client
      *
      * @param string $filename Path of the file to send. It cannot be empty.
      * @param int $offset Offset in bytes from where to start reading the file. Default: 0 (the beginning of the file).
-     * @param int $length Number of bytes to send. Default: 0 (until the end of the file).
+     * @param int $length Number of bytes to send. Default: 0 (until the end of the file). Since Swoole 6.3.0, a
+     *                    negative offset or length makes this method emit a warning and return FALSE.
      * @return bool TRUE if the whole file (or requested portion) is sent; otherwise FALSE, with properties $errCode
      *              and $errMsg updated accordingly.
      */

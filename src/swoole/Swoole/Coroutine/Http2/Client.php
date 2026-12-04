@@ -81,7 +81,9 @@ class Client
     public ?string $host = null;
 
     /**
-     * Port of the server to connect to, as passed to the constructor.
+     * Port of the server to connect to, as passed to the constructor. Since Swoole 6.3.0, when 0 is passed, this
+     * property holds the default port actually used instead: 443 when the connection is made over TLS/SSL, or 80
+     * otherwise. Before 6.3.0, it held 0 in that case.
      */
     public int $port = 0;
 
@@ -110,7 +112,8 @@ class Client
      * is not established until method connect() is called.
      *
      * A \Swoole\Coroutine\Http2\Client\Exception is thrown when $host is an empty string, or (since Swoole 6.3.0) when
-     * $port is below 0 or above 65535 (0 is accepted and means the default port). Since Swoole 6.2.4, calling
+     * $port is below 0 or above 65535 for a host that isn't a Unix domain socket (0 is accepted and means the default
+     * port, i.e., 443 with TLS/SSL, or 80 without). Since Swoole 6.2.4, calling
      * the constructor a second time on the same object throws an \Error, since that would replace the connection the
      * object already manages.
      *

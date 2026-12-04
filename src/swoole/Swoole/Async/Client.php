@@ -135,6 +135,8 @@ class Client extends \Swoole\Client
      * @param string $host Server host name or IP address (or socket path for Unix domain sockets). Host names are
      *                     resolved asynchronously.
      * @param int $port Server port. Not needed for Unix domain sockets.
+     *                  For a TCP client, a port outside the range 1 to 65535 makes this method emit a warning
+     *                  ("The port is invalid") and return FALSE.
      * @param float $timeout Connection timeout in seconds. Default: 0.5 seconds.
      * @param int $sock_flag Extra connection flag, passed through unchanged to the underlying client; see the parent
      *                       method \Swoole\Client::connect() for its meaning.

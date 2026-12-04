@@ -103,9 +103,9 @@ class Server extends \Swoole\Server
      * @param callable $callback The callback function processing the command. It's called with the session ID of the
      *                           connection and an array of the command's arguments, and its return value (a reply
      *                           built with method format()) is sent back to the client.
-     * @return bool TRUE on success. Note that failures don't show up as a FALSE return value: an empty command name,
-     *              or one of 64 bytes or longer, aborts the script with a fatal error, while a $callback that isn't
-     *              actually callable makes the method fail with a warning raised and NULL returned.
+     * @return bool TRUE on success. An empty command name, or one of 64 bytes or longer, aborts the script with a
+     *              fatal error. A $callback that isn't actually callable makes the method fail with a warning raised:
+     *              since Swoole 6.3.0, FALSE is returned in that case; before 6.3.0, NULL was returned instead.
      * @see \Swoole\Redis\Server::getHandler()
      * @see \Swoole\Redis\Server::format()
      */
