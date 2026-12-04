@@ -49,8 +49,8 @@ class Server extends \Swoole\Http\Server
      *                   sending a message split into several frames.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., the session doesn't exist, the connection is
      *              not an established WebSocket connection, the server is not running, or, since Swoole 6.2.4, a
-     *              control frame (close, ping, or pong) isn't marked final or carries more than 125 bytes of payload,
-     *              which the WebSocket protocol forbids).
+     *              control frame (close, ping, or pong) carries more than 125 bytes of payload, which the WebSocket
+     *              protocol forbids). A control frame is always sent marked final, whatever $flags says.
      * @see \Swoole\WebSocket\Server::disconnect()
      * @see \Swoole\WebSocket\Server::ping()
      * @see SWOOLE_WEBSOCKET_OPCODE_TEXT
@@ -130,9 +130,9 @@ class Server extends \Swoole\Http\Server
      * @param int $flags Frame flags, as a bitmask of the SWOOLE_WEBSOCKET_FLAG_* constants.
      * @return string The encoded frame. An empty string comes back when the frame can't be encoded, with a warning
      *                raised: e.g., when the opcode given is out of range, or (since Swoole 6.2.4) when a control frame
-     *                (close, ping, or pong) isn't marked final with SWOOLE_WEBSOCKET_FLAG_FIN or carries more than 125
-     *                bytes of payload, both of which the WebSocket protocol forbids; before 6.2.4, such a control frame
-     *                was encoded as is, although peers reject it.
+     *                (close, ping, or pong) carries more than 125 bytes of payload, which the WebSocket protocol
+     *                forbids; before 6.2.4, such a ping or pong frame was encoded as is, although peers reject it. A
+     *                control frame is always encoded marked final (SWOOLE_WEBSOCKET_FLAG_FIN), whatever $flags says.
      * @see \Swoole\WebSocket\Server::unpack()
      * @see \Swoole\WebSocket\Frame::pack()
      * @alias This method has an alias of \Swoole\WebSocket\Frame::pack().

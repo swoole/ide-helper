@@ -86,11 +86,14 @@ class Socket
     /**
      * Create a new socket.
      *
+     * The constructor can only be called once per object; calling it a second time throws an \Error.
+     *
      * @param int $domain Protocol family of the socket, e.g., AF_INET, AF_INET6, or AF_UNIX.
      * @param int $type Type of the socket, e.g., SOCK_STREAM or SOCK_DGRAM.
      * @param int $protocol Protocol used by the socket, e.g., IPPROTO_TCP or IPPROTO_UDP. The default value IPPROTO_IP
      *                      (which equals 0) picks the default protocol of the given domain and type automatically.
      * @throws Socket\Exception When the underlying socket can not be created.
+     * @throws \Error When the constructor is called more than once on the same object.
      */
     public function __construct(int $domain, int $type, int $protocol = IPPROTO_IP)
     {
@@ -620,7 +623,10 @@ class Socket
      * socket frees its port right away (so it can be listened on again), and a socket bound to a Unix socket file
      * removes that file. Before, the file descriptor was kept open until the socket object itself was destroyed.
      *
-     * @return bool Always returns TRUE, including when the socket was already closed.
+     * @return bool Returns TRUE, including when the socket was already closed. In native Windows builds of Swoole
+     *              (supported since 6.3.0), the method first waits for the canceled operations of other coroutines to
+     *              finish, and returns FALSE (with properties $errCode and $errMsg updated accordingly) in the rare
+     *              case that this wait fails, e.g., because the event loop is shutting down.
      * @see \Swoole\Coroutine\Client::exportSocket()
      * @see \Swoole\Process::exportSocket()
      */

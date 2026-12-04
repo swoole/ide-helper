@@ -33,10 +33,13 @@ class Lock
     /**
      * Construct a coroutine lock object.
      *
+     * The constructor can only be called once per object; calling it a second time throws an \Error.
+     *
      * @param bool $shared Whether to keep the state of the lock in a piece of shared memory reserved by Swoole, so
      *                     that the lock keeps working between the current process and processes forked from it
      *                     afterwards. When FALSE (the default), the lock lives in memory private to the current
      *                     process only.
+     * @throws \Error When the constructor is called more than once on the same object.
      */
     public function __construct(bool $shared = false)
     {

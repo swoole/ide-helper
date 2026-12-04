@@ -151,6 +151,9 @@ class Client
      *     such a cut-off response was accepted as a successful one when the server had asked to close the connection
      *     (e.g., with a "Connection: close" header, or by answering in HTTP/1.0). A response that has neither a
      *     "Content-Length" header nor chunked encoding ends when the connection closes, so it's still accepted.
+     *     Since Swoole 6.3.0, this is also the case when setting "body_decompression" is on and the compressed body
+     *     of the response is corrupt or stops before the end of the compressed data (property $errCode is then
+     *     SWOOLE_ERROR_HTTP_INVALID_PROTOCOL); before, such a body could be accepted, cut short or still compressed.
      *   - SWOOLE_HTTP_CLIENT_ESTATUS_SEND_FAILED (-4): failed to send the request.
      */
     public int $statusCode = 0;
@@ -228,9 +231,10 @@ class Client
      * @param bool $ssl Whether to use SSL/TLS encryption. Before Swoole 6.2.0, this option was available only when
      *                  Swoole was installed with configuration option "--enable-openssl" included; since Swoole
      *                  6.2.0, OpenSSL support is always built in, so this option is always available.
-     * @throws \Swoole\Coroutine\Http\Client\Exception When the host is empty. Before Swoole 6.2.0, it was also
-     *                                                 thrown when SSL/TLS was requested but Swoole was installed
-     *                                                 without OpenSSL support.
+     * @throws \Swoole\Coroutine\Http\Client\Exception When the host is empty, or (since Swoole 6.3.0) when the port
+     *                                                 is below 0 or above 65535 (0 is accepted and means the default
+     *                                                 port). Before Swoole 6.2.0, it was also thrown when SSL/TLS was
+     *                                                 requested but Swoole was installed without OpenSSL support.
      * @throws \Error When the constructor is called more than once on the same object (since Swoole 6.2.4).
      */
     public function __construct(string $host, int $port = 0, bool $ssl = false)
@@ -267,7 +271,11 @@ class Client
      *                        piece as it arrives, instead of the body being collected into property $body), and
      *                        socket options. Since Swoole 6.2.4, when "body_decompression" is on and the server
      *                        compressed the response, the pieces handed to "write_func" are decompressed first;
-     *                        before 6.2.4, the callback received the raw compressed bytes.
+     *                        before 6.2.4, the callback received the raw compressed bytes. Since Swoole 6.3.0, a
+     *                        "write_func" callback that returns FALSE stops the download: the request fails, with
+     *                        property $errCode set to SOCKET_ECANCELED, property $statusCode set to
+     *                        SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET, and the connection closed. Any other return
+     *                        value (including none) keeps the data coming.
      * @return bool Always TRUE since Swoole 6.3.0, even when an empty array is given (an invalid setting throws
      *              instead, as described above); before 6.3.0, FALSE was returned (and nothing was changed) for an
      *              empty array.
@@ -647,8 +655,8 @@ class Client
      *                   marking the frame as the final fragment of a message.
      * @return bool Return TRUE on success; return FALSE when failed, e.g., when the connection has not been upgraded
      *              to the WebSocket protocol, when sending fails, or (since Swoole 6.2.4) when a control frame (close,
-     *              ping, or pong) isn't marked final or carries more than 125 bytes of payload, which the WebSocket
-     *              protocol forbids.
+     *              ping, or pong) carries more than 125 bytes of payload, which the WebSocket protocol forbids. A
+     *              control frame is always sent marked final, whatever $flags says.
      * @see \Swoole\Coroutine\Http\Client::upgrade()
      * @see \Swoole\WebSocket\Frame
      */

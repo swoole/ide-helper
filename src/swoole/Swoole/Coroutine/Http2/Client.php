@@ -109,7 +109,8 @@ class Client
      * The constructor only stores the connection details in properties $host, $port, and $ssl; the actual connection
      * is not established until method connect() is called.
      *
-     * A \Swoole\Coroutine\Http2\Client\Exception is thrown when $host is an empty string. Since Swoole 6.2.4, calling
+     * A \Swoole\Coroutine\Http2\Client\Exception is thrown when $host is an empty string, or (since Swoole 6.3.0) when
+     * $port is below 0 or above 65535 (0 is accepted and means the default port). Since Swoole 6.2.4, calling
      * the constructor a second time on the same object throws an \Error, since that would replace the connection the
      * object already manages.
      *
@@ -120,6 +121,7 @@ class Client
      *                       "--enable-openssl" included, and the constructor threw a
      *                       \Swoole\Coroutine\Http2\Client\Exception otherwise; since Swoole 6.2.0, OpenSSL support
      *                       is always built in, so this option is always supported.
+     * @throws Client\Exception When $host is empty, or (since Swoole 6.3.0) $port is out of range.
      * @throws \Error When the constructor is called more than once on the same object (since Swoole 6.2.4).
      */
     public function __construct(string $host, int $port = 80, bool $open_ssl = false)
@@ -207,6 +209,10 @@ class Client
      * @return int|false ID of the HTTP/2 stream created for the request (an odd number, increasing with every
      *                   request), or FALSE on failure (e.g., when the client is not connected), with properties
      *                   $errCode and $errMsg updated accordingly.
+     * @throws Client\Exception Since Swoole 6.3.0, when a cookie of the request has a "name=value" pair longer than
+     *                          4096 bytes, or when the compressed headers of the request are larger than the
+     *                          biggest frame the server accepts (16384 bytes, unless the server advertises a larger
+     *                          limit); the connection is closed in the latter case.
      * @see \Swoole\Coroutine\Http2\Client::recv()
      */
     public function send(Request $request): int|false
@@ -260,6 +266,12 @@ class Client
      *                        - Since Swoole 6.2.7, a PING frame whose payload isn't exactly 8 bytes long, as the
      *                        HTTP/2 protocol requires. The connection gets closed, with property $errCode set to
      *                        SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR.
+     *                        - Since Swoole 6.3.0, a WINDOW_UPDATE or RST_STREAM frame whose payload isn't exactly 4
+     *                        bytes long, as the HTTP/2 protocol requires. The connection gets closed, with property
+     *                        $errCode set to SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR.
+     *                        - Since Swoole 6.3.0, a SETTINGS frame announcing a maximum frame size outside the range
+     *                        the HTTP/2 protocol allows (16384 to 16777215 bytes). The connection gets closed, with
+     *                        property $errCode set to SWOOLE_HTTP2_ERROR_PROTOCOL_ERROR.
      *                        - A received frame can't be handled, e.g., when sending back a SETTINGS/PING
      *                        acknowledgement or a WINDOW_UPDATE frame fails, or when the payload of a gzip-compressed
      *                        DATA frame can't be decompressed.
