@@ -924,7 +924,8 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  * (e.g., a self-signed certificate, unless option "allow_self_signed" is TRUE), or isn't issued for the host name
  * connected to (or for the name given in option "peer_name"). When the context gives no "cafile" or "capath" option,
  * the "openssl.cafile" and "openssl.capath" php.ini settings are used. Before Swoole 6.3.0, the certificate was
- * verified only when option "verify_peer" was set to TRUE explicitly, and option "verify_peer_name" was ignored.
+ * verified only when option "verify_peer" was set to TRUE explicitly; option "verify_peer_name" was ignored, and the
+ * host name was checked only when option "peer_name" was given as well.
  *
  * @see https://www.php.net/manual/en/context.ssl.php PHP manual: SSL context options
  */
