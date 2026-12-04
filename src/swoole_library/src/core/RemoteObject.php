@@ -18,16 +18,10 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 {
     private int $objectId = 0;
 
-    private int $coroutineId;
-
-    private string $clientId;
-
     private ?Client $client = null;
 
-    public function __construct($coroutineId, $clientId)
+    public function __construct(private int $coroutineId, private string $clientId)
     {
-        $this->coroutineId = $coroutineId;
-        $this->clientId    = $clientId;
     }
 
     public function __destruct()
@@ -37,16 +31,22 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
         // No remote calls are executed during destruction.
         // If the objectId is 0, it indicates that the object may have been a temporary object created by a function call
         // and does not need to be destructed.
-        if ($this->client and $this->objectId > 0) {
+        if ($this->client && $this->objectId > 0) {
             try {
-                $this->execute('/destroy', [
-                    'object' => $this->objectId,
-                ]);
-            } catch (Exception $e) {
+                $this->client->release($this->objectId);
+            } catch (\Throwable $e) {
                 error_log($e->getMessage());
-                debug_print_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
             }
         }
+    }
+
+    public function __clone(): void
+    {
+        $objectId = $this->objectId;
+        // A failed clone must not release the original remote object during destruction.
+        $this->objectId = 0;
+        $rs             = $this->execute('/clone', ['object' => $objectId]);
+        $this->objectId = intval($rs['object']);
     }
 
     /**
@@ -130,10 +130,10 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
         $rs = $this->execute('/to_string', [
             'object' => $this->objectId,
         ]);
-        return $rs['value'];
+        return (string) $rs['value'];
     }
 
-    public function __invoke(...$args)
+    public function __invoke(mixed ...$args)
     {
         $rs = $this->execute('/call_method', [
             'object' => $this->objectId,
@@ -188,7 +188,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     {
         $rs = $this->execute('/offset_get', [
             'object' => $this->objectId,
-            'offset' => $offset,
+            'offset' => serialize($offset),
         ]);
         return $rs['value'];
     }
@@ -200,7 +200,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     {
         $this->execute('/offset_set', [
             'object' => $this->objectId,
-            'offset' => $offset,
+            'offset' => serialize($offset),
             'value'  => serialize($value),
         ]);
     }
@@ -212,7 +212,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     {
         $this->execute('/offset_unset', [
             'object' => $this->objectId,
-            'offset' => $offset,
+            'offset' => serialize($offset),
         ]);
     }
 
@@ -220,39 +220,48 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     {
         $rs = $this->execute('/offset_exists', [
             'object' => $this->objectId,
-            'offset' => $offset,
+            'offset' => serialize($offset),
         ]);
         return (bool) $rs['value'];
     }
 
     public function current(): mixed
     {
-        return $this->__call('current', []);
+        return $this->iterate('current');
     }
 
     public function next(): void
     {
-        $this->__call('next', []);
+        $this->iterate('next');
     }
 
     public function key(): mixed
     {
-        return $this->__call('key', []);
+        return $this->iterate('key');
     }
 
     public function valid(): bool
     {
-        return $this->__call('valid', []);
+        return $this->iterate('valid');
     }
 
     public function rewind(): void
     {
-        $this->__call('rewind', []);
+        $this->iterate('rewind');
     }
 
     public function count(): int
     {
         return $this->__call('count', []);
+    }
+
+    private function iterate(string $method): mixed
+    {
+        $rs = $this->execute('/iterate', [
+            'object' => $this->objectId,
+            'method' => $method,
+        ]);
+        return $rs['result'];
     }
 
     private function execute(string $path, array $params = []): array

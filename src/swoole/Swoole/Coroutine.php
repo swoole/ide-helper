@@ -132,11 +132,13 @@ class Coroutine
      * "--with-liburing-dir") configuration option (so that file operations go through io_uring, a Linux facility for
      * asynchronous I/O), such operations can be cancelled like any other.
      *
-     * The signature of this method changed in Swoole 6.1.0:
-     *   - before: public static function cancel(int $cid): bool
-     *   - now:    public static function cancel(int $cid, bool $throw_exception = false): bool
+     * The signature of this method changed in Swoole 6.1.0 and again in Swoole 6.3.0:
+     *   - before 6.1.0: public static function cancel(int $cid): bool
+     *   - 6.1.0 to 6.2: public static function cancel(int $cid, bool $throw_exception = false): bool
+     *   - now:          public static function cancel(int $cid, bool $throw_exception = false, mixed $reason = null): bool
      *
-     * Passing TRUE for the new parameter lets the target coroutine clean up after itself, e.g.,
+     * Passing TRUE for $throw_exception lets the target coroutine clean up after itself, and (since Swoole 6.3.0) a
+     * $reason passed along tells it why it was cancelled, e.g.,
      *
      * ```php
      * $cid = Swoole\Coroutine::create(function () {
@@ -145,11 +147,11 @@ class Coroutine
      *             Swoole\Coroutine::sleep(0.1);
      *         }
      *     } catch (Swoole\Coroutine\CanceledException $e) {
-     *         echo "cancelled; releasing resources here\n";
+     *         echo "cancelled ({$e->getReason()}); releasing resources here\n";
      *     }
      * });
      * Swoole\Coroutine::sleep(0.3);
-     * Swoole\Coroutine::cancel($cid, true);
+     * Swoole\Coroutine::cancel($cid, true, 'shutting down');
      * ```
      *
      * @param int $cid Coroutine ID. Unlike most other methods of this class, 0 is not treated as the ID of current
@@ -160,15 +162,21 @@ class Coroutine
      *                              FALSE (the default), the coroutine is simply cancelled without an exception, and
      *                              this method returns FALSE if the coroutine happens to be in a state that can not be
      *                              cancelled.
+     * @param mixed $reason Why the coroutine is cancelled (since Swoole 6.3.0): any value, made available to the
+     *                      target coroutine through method \Swoole\Coroutine\CanceledException::getReason(). It can
+     *                      only be given together with $throw_exception set to TRUE; passing a non-NULL value while
+     *                      $throw_exception is FALSE makes this method throw a \ValueError.
      * @return bool Returns true on success, or false on failure. Use function \swoole_last_error() to get the error
      *              code when failed, e.g., SWOOLE_ERROR_CO_NOT_EXISTS when the given coroutine doesn't exist,
      *              SWOOLE_ERROR_CO_CANCELED when the coroutine has already been cancelled this way (only when
      *              $throw_exception is TRUE), or SWOOLE_ERROR_CO_CANNOT_CANCEL when $throw_exception is FALSE and the
      *              coroutine is in a state that can not be cancelled.
+     * @throws \ValueError When $reason is not NULL while $throw_exception is FALSE (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\CanceledException
+     * @see \Swoole\Coroutine\CanceledException::getReason()
      * @since 4.7.0
      */
-    public static function cancel(int $cid, bool $throw_exception = false): bool
+    public static function cancel(int $cid, bool $throw_exception = false, mixed $reason = null): bool
     {
     }
 
@@ -673,11 +681,13 @@ class Coroutine
      * Please check documentation of method \Swoole\Coroutine\System::statvfs() for more details.
      *
      * @param string $path Path of any file or directory on the filesystem.
-     * @return array Returns an array of filesystem statistics, with fields like "bsize", "blocks", "bfree", and "bavail" in it.
+     * @return array|false Returns an array of filesystem statistics, with fields like "bsize", "blocks", "bfree", and
+     *                     "bavail" in it; since Swoole 6.3.0, FALSE when the information can't be retrieved (before
+     *                     6.3.0, the return type was declared as array).
      * @alias Alias of method \Swoole\Coroutine\System::statvfs().
      * @see \Swoole\Coroutine\System::statvfs()
      */
-    public static function statvfs(string $path): array
+    public static function statvfs(string $path): array|false
     {
     }
 

@@ -11,6 +11,8 @@ use Swoole\Process;
  * created and started) forks the given number of worker processes, replaces them with new ones when they quit, and,
  * depending on the IPC mode chosen, dispatches messages to them.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  */
 class Pool

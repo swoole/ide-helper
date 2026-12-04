@@ -18,6 +18,31 @@ use Swoole\Exception;
 
 class Server
 {
+    /**
+     * Accept errors that concern one incoming connection rather than the listening socket: a connection the peer
+     * aborted during the handshake, and the network errors pending on a connection, which Linux reports through
+     * accept(2). The server keeps accepting after them. They are given by name, as not every platform has all
+     * of them.
+     */
+    private const TRANSIENT_ACCEPT_ERRORS = [
+        'SOCKET_ECONNABORTED',
+        'SOCKET_ENETDOWN',
+        'SOCKET_EPROTO',
+        'SOCKET_ENOPROTOOPT',
+        'SOCKET_EHOSTDOWN',
+        'SOCKET_ENONET',
+        'SOCKET_EHOSTUNREACH',
+        'SOCKET_EOPNOTSUPP',
+        'SOCKET_ENETUNREACH',
+    ];
+
+    /**
+     * The number of accept errors in a row the server skips at once. From then on it waits a moment before it
+     * accepts again, so that an error that does not go away cannot keep the other coroutines from running, and it
+     * raises a warning, once for each run of errors, so that the error does not go unnoticed.
+     */
+    private const TRANSIENT_ACCEPT_ERRORS_IN_A_ROW = 16;
+
     /** @var string */
     public $host = '';
 
@@ -45,6 +70,8 @@ class Server
     /** @var Socket */
     protected $socket;
 
+    private bool $stopped = false;
+
     /**
      * Server constructor.
      * @throws Exception
@@ -63,7 +90,7 @@ class Server
         $this->host = $host;
 
         $socket = new Socket($this->type, SOCK_STREAM, 0);
-        if ($reuse_port and defined('SO_REUSEPORT')) {
+        if ($reuse_port && defined('SO_REUSEPORT')) {
             $socket->setOption(SOL_SOCKET, SO_REUSEPORT, true);
         }
         if (!$socket->bind($this->host, $port)) {
@@ -91,12 +118,16 @@ class Server
     public function shutdown(): bool
     {
         $this->running = false;
+        $this->stopped = true;
         return $this->socket->cancel();
     }
 
     public function start(): bool
     {
-        $this->running = true;
+        if ($this->running || $this->stopped) {
+            $this->errCode = $this->running ? SOCKET_EALREADY : SOCKET_EINVAL;
+            return false;
+        }
         if ($this->fn === null) {
             $this->errCode = SOCKET_EINVAL;
             return false;
@@ -107,44 +138,82 @@ class Server
             return false;
         }
 
-        while ($this->running) {
-            $conn = $socket->accept();
-            if ($conn) {
-                $conn->setProtocol($this->setting);
-                if (!empty($this->setting[Constant::OPTION_OPEN_SSL])) {
-                    $fn = static function ($fn, $connection) {
-                        /* @var $connection Connection */
-                        if (!$connection->exportSocket()->sslHandshake()) {
-                            return;
-                        }
-                        $fn($connection);
-                    };
-                    $arguments = [$this->fn, new Connection($conn)];
+        $this->running = true;
+        try {
+            $skipped = 0;
+            while ($this->running) {
+                $conn = $socket->accept();
+                if ($conn) {
+                    $skipped = 0;
+                    $conn->setProtocol($this->setting);
+                    if (!empty($this->setting[Constant::OPTION_OPEN_SSL])) {
+                        $fn = static function ($fn, $connection) {
+                            /* @var $connection Connection */
+                            if (!$connection->exportSocket()->sslHandshake()) {
+                                return;
+                            }
+                            $fn($connection);
+                        };
+                        $arguments = [$this->fn, new Connection($conn)];
+                    } else {
+                        $fn        = $this->fn;
+                        $arguments = [new Connection($conn)];
+                    }
+                    if (Coroutine::create($fn, ...$arguments) === false) {
+                        goto _wait;
+                    }
                 } else {
-                    $fn        = $this->fn;
-                    $arguments = [new Connection($conn)];
+                    if ($socket->errCode == SOCKET_EMFILE || $socket->errCode == SOCKET_ENFILE) {
+                        _wait:
+                        Coroutine::sleep(1);
+                        continue;
+                    }
+                    if ($socket->errCode == SOCKET_ETIMEDOUT) {
+                        continue;
+                    }
+                    if (self::isTransientAcceptError($socket->errCode)) {
+                        if (++$skipped > self::TRANSIENT_ACCEPT_ERRORS_IN_A_ROW) {
+                            if ($skipped === self::TRANSIENT_ACCEPT_ERRORS_IN_A_ROW + 1) {
+                                try {
+                                    trigger_error("accept keeps failing, Error: {$socket->errMsg}[{$socket->errCode}]; the server goes on accepting, a millisecond apart", E_USER_WARNING);
+                                } catch (\Throwable) {
+                                    // An error handler that turns warnings into exceptions must not stop the server: the
+                                    // warning only reports that it goes on.
+                                }
+                            }
+                            Coroutine::sleep(0.001);
+                        }
+                        continue;
+                    }
+                    if ($socket->errCode == SOCKET_ECANCELED) {
+                        break;
+                    }
+                    $this->errCode = $socket->errCode;
+                    trigger_error("accept failed, Error: {$socket->errMsg}[{$socket->errCode}]", E_USER_WARNING);
+                    return false;
                 }
-                if (Coroutine::create($fn, ...$arguments) === false) {
-                    goto _wait;
+            }
+
+            return true;
+        } finally {
+            $this->running = false;
+            $this->stopped = true;
+        }
+    }
+
+    private static function isTransientAcceptError(int $errCode): bool
+    {
+        static $errors = null;
+
+        if ($errors === null) {
+            $errors = [];
+            foreach (self::TRANSIENT_ACCEPT_ERRORS as $name) {
+                if (defined($name)) {
+                    $errors[constant($name)] = true;
                 }
-            } else {
-                if ($socket->errCode == SOCKET_EMFILE or $socket->errCode == SOCKET_ENFILE) {
-                    _wait:
-                    Coroutine::sleep(1);
-                    continue;
-                }
-                if ($socket->errCode == SOCKET_ETIMEDOUT) {
-                    continue;
-                }
-                if ($socket->errCode == SOCKET_ECANCELED) {
-                    break;
-                }
-                $this->errCode = $socket->errCode;
-                trigger_error("accept failed, Error: {$socket->errMsg}[{$socket->errCode}]", E_USER_WARNING);
-                return false;
             }
         }
 
-        return true;
+        return isset($errors[$errCode]);
     }
 }

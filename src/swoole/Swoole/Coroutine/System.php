@@ -117,9 +117,12 @@ class System
      * This method is a wrapper of the C function statvfs(3).
      *
      * @param string $path Path of any file or directory on the filesystem.
-     * @return array Returns an array with the following fields in it, mostly measured in filesystem blocks:
-     *               "bsize", "frsize", "blocks", "bfree", "bavail", "files", "ffree", "favail", "fsid", "flag", and "namemax".
-     *               For example, multiplying "bavail" by "frsize" gives the disk space (in bytes) available to unprivileged users.
+     * @return array|false Returns an array with the following fields in it, mostly measured in filesystem blocks:
+     *                     "bsize", "frsize", "blocks", "bfree", "bavail", "files", "ffree", "favail", "fsid", "flag", and
+     *                     "namemax". For example, multiplying "bavail" by "frsize" gives the disk space (in bytes)
+     *                     available to unprivileged users. Since Swoole 6.3.0, FALSE is returned when the information
+     *                     can't be retrieved (e.g., the path doesn't exist); before 6.3.0, an array of meaningless values
+     *                     was returned in that case, and the return type was declared as array.
      * @throws \ValueError When $path is an empty string or contains null bytes. (Before Swoole 6.2.1, such a path
      *                     was passed through to the underlying system call and simply produced no useful result;
      *                     since Swoole 6.2.1, it is rejected upfront with a \ValueError instead.)
@@ -127,7 +130,7 @@ class System
      * @see \Swoole\Coroutine::statvfs()
      * @alias This method has an alias of \Swoole\Coroutine::statvfs().
      */
-    public static function statvfs(string $path): array
+    public static function statvfs(string $path): array|false
     {
     }
 

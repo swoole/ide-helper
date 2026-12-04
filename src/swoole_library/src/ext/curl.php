@@ -16,12 +16,12 @@ function swoole_curl_init(string $url = ''): Swoole\Curl\Handler
     return new Swoole\Curl\Handler($url);
 }
 
-function swoole_curl_setopt(Swoole\Curl\Handler $obj, int $opt, $value): bool
+function swoole_curl_setopt(Swoole\Curl\Handler $obj, int $opt, mixed $value): bool
 {
     return $obj->setOpt($opt, $value);
 }
 
-function swoole_curl_setopt_array(Swoole\Curl\Handler $obj, $array): bool
+function swoole_curl_setopt_array(Swoole\Curl\Handler $obj, array $array): bool
 {
     foreach ($array as $k => $v) {
         if ($obj->setOpt($k, $v) !== true) {
@@ -31,33 +31,43 @@ function swoole_curl_setopt_array(Swoole\Curl\Handler $obj, $array): bool
     return true;
 }
 
-function swoole_curl_exec(Swoole\Curl\Handler $obj)
+function swoole_curl_exec(Swoole\Curl\Handler $obj): string|bool
 {
     return $obj->exec();
 }
 
-function swoole_curl_getinfo(Swoole\Curl\Handler $obj, int $opt = 0)
+function swoole_curl_getinfo(Swoole\Curl\Handler $obj, ?int $opt = null): mixed
 {
-    $info = $obj->getInfo();
-    if (is_array($info) and $opt) {
-        return match ($opt) {
-            CURLINFO_EFFECTIVE_URL      => $info['url'],
-            CURLINFO_HTTP_CODE          => $info['http_code'],
-            CURLINFO_CONTENT_TYPE       => $info['content_type'],
-            CURLINFO_REDIRECT_COUNT     => $info['redirect_count'],
-            CURLINFO_REDIRECT_URL       => $info['redirect_url'],
-            CURLINFO_TOTAL_TIME         => $info['total_time'],
-            CURLINFO_STARTTRANSFER_TIME => $info['starttransfer_time'],
-            CURLINFO_SIZE_DOWNLOAD      => $info['size_download'],
-            CURLINFO_SPEED_DOWNLOAD     => $info['speed_download'],
-            CURLINFO_REDIRECT_TIME      => $info['redirect_time'],
-            CURLINFO_HEADER_SIZE        => $info['header_size'],
-            CURLINFO_PRIMARY_IP         => $info['primary_ip'],
-            CURLINFO_PRIVATE            => $info['private'],
-            default                     => null,
-        };
+    return $obj->getInfo($opt);
+}
+
+function swoole_curl_getinfo_integer(array $info, int $opt): int|false
+{
+    static $options = null;
+    if ($options === null) {
+        $options = [];
+        foreach (['TOTAL_TIME', 'NAMELOOKUP_TIME', 'CONNECT_TIME', 'APPCONNECT_TIME', 'PRETRANSFER_TIME',
+            'STARTTRANSFER_TIME', 'REDIRECT_TIME', 'POSTTRANSFER_TIME', 'SIZE_UPLOAD', 'SIZE_DOWNLOAD', 'SPEED_UPLOAD', 'SPEED_DOWNLOAD',
+            'CONTENT_LENGTH_UPLOAD', 'CONTENT_LENGTH_DOWNLOAD', 'FILETIME'] as $name) {
+            $constant = 'CURLINFO_' . $name . '_T';
+            if (defined($constant)) {
+                $key = match ($name) {
+                    'CONTENT_LENGTH_UPLOAD'   => 'upload_content_length',
+                    'CONTENT_LENGTH_DOWNLOAD' => 'download_content_length',
+                    default                   => strtolower($name),
+                };
+                $options[constant($constant)] = [$key, str_ends_with($name, '_TIME') ? 1000000 : 1];
+            }
+        }
     }
-    return $info;
+    if (!isset($options[$opt])) {
+        return false;
+    }
+    [$key, $scale] = $options[$opt];
+    if (!isset($info[$key]) || !is_numeric($info[$key]) || !is_finite((float) $info[$key])) {
+        return false;
+    }
+    return (int) round($info[$key] * $scale);
 }
 
 function swoole_curl_errno(Swoole\Curl\Handler $obj): int
@@ -70,9 +80,9 @@ function swoole_curl_error(Swoole\Curl\Handler $obj): string
     return $obj->error();
 }
 
-function swoole_curl_reset(Swoole\Curl\Handler $obj)
+function swoole_curl_reset(Swoole\Curl\Handler $obj): void
 {
-    return $obj->reset();
+    $obj->reset();
 }
 
 function swoole_curl_close(Swoole\Curl\Handler $obj): void
@@ -80,7 +90,7 @@ function swoole_curl_close(Swoole\Curl\Handler $obj): void
     $obj->close();
 }
 
-function swoole_curl_multi_getcontent(Swoole\Curl\Handler $obj)
+function swoole_curl_multi_getcontent(Swoole\Curl\Handler $obj): ?string
 {
     return $obj->getContent();
 }

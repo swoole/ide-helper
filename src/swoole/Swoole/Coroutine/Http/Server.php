@@ -196,4 +196,16 @@ final class Server
     private function onAccept(Socket $conn): void
     {
     }
+
+    /**
+     * Internal helper that sends the HTTP/2 frames queued for a connection, run in a separate coroutine when the loop
+     * receiving data from that connection has queued frames that nothing else would send. It's called by Swoole itself;
+     * it isn't meant to be called from PHP code.
+     *
+     * @param Socket $conn The socket object of the connection.
+     * @since 6.3.0
+     */
+    private function flushHttp2Queue(Socket $conn): void
+    {
+    }
 }

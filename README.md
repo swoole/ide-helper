@@ -45,7 +45,7 @@ Since the package is only there to assist your IDE, it doesn't belong in product
 ### Choosing a version
 
 <!-- BEGIN: version-examples -->
-Releases of this package mirror Swoole releases: version `6.2.7` of this package documents Swoole `v6.2.7`. Note that
+Releases of this package mirror Swoole releases: version `6.3.0` of this package documents Swoole `v6.3.0`. Note that
 this package's tags have no `v` prefix, while Swoole's do. For the most accurate results, use the release that matches
 the Swoole version you actually run. You can check your installed version with:
 
@@ -56,15 +56,15 @@ php --ri swoole | grep Version
 Then require the matching release, e.g.:
 
 ```bash
-composer require --dev swoole/ide-helper:~6.2.7
+composer require --dev swoole/ide-helper:~6.3.0
 ```
 
-The `~6.2.7` constraint installs the newest `6.2.x` release that is `6.2.7` or later, so you pick up documentation
+The `~6.3.0` constraint installs the newest `6.3.x` release that is `6.3.0` or later, so you pick up documentation
 fixes made in later patch releases while staying on the same minor line as your Swoole extension. To pin one exact
-release instead, drop the `~` (`swoole/ide-helper:6.2.7`).
+release instead, drop the `~` (`swoole/ide-helper:6.3.0`).
 
-The `master` branch tracks the latest Swoole minor line (currently `6.2.x`). Older minor lines are released from their
-own maintenance branches (e.g. `6.1.x`), so a constraint like `~6.1.10` keeps working for them. To use the latest
+The `master` branch tracks the latest Swoole minor line (currently `6.3.x`). Older minor lines are released from their
+own maintenance branches (e.g. `6.2.x`), so a constraint like `~6.2.7` keeps working for them. To use the latest
 unreleased stubs from the `master` branch instead:
 
 ```bash
@@ -75,7 +75,7 @@ composer require --dev swoole/ide-helper:dev-master
 ## Requirements
 
 <!-- BEGIN: php-requirements -->
-Swoole 6.2 requires PHP 8.2 or later, and so do these stubs: they use PHP 8.2 syntax in their declarations and are
+Swoole 6.3 requires PHP 8.2 or later, and so do these stubs: they use PHP 8.2 syntax in their declarations and are
 checked against PHP 8.2 through 8.5 in CI. Set your IDE's or static analyzer's PHP language level to 8.2 or later so
 it can parse them.
 
@@ -142,8 +142,6 @@ works as described:
   the coroutine HTTP and HTTP/2 clients, `Swoole\Coroutine\Http\Server`, and sockets hooked by
   `Swoole\Runtime::enableCoroutine()`), which changes nothing in how they're used from PHP: `--enable-uring-socket`
   (since Swoole 6.2.0), on top of one of the two io_uring options above.
-* The experimental "stdext" module (calling methods directly on plain strings, arrays, and streams, plus functions
-  such as `swoole_typed_array()`): `--enable-swoole-stdext` (since Swoole 6.1.0).
 * `Swoole\Coroutine::getExecuteTime()`, which reports how long the current coroutine has been running:
   `--enable-swoole-coro-time` (since Swoole 5.0.0). The official `phpswoole/swoole` Docker images are built without it.
 * Resolving DNS through the c-ares library, which is what makes the `Swoole\Constant::OPTION_DNS_LOOKUP_RANDOM` runtime
@@ -167,6 +165,10 @@ SSL/TLS support is not on this list because it is no longer optional: since Swoo
 dependency and the former `--enable-openssl` option no longer exists (only `--with-openssl-dir=DIR` remains, purely to
 point the build at a specific OpenSSL installation). Releases of this package for Swoole 6.1 and earlier still
 document it.
+
+The experimental "stdext" module (calling methods directly on plain strings, arrays, and streams, plus functions such
+as `swoole_typed_array()`) is not on this list either: Swoole 6.3.0 removed it, together with its
+`--enable-swoole-stdext` option. Releases of this package for Swoole 6.1 and 6.2 still document it.
 
 ## Reading the docblocks
 
@@ -238,13 +240,13 @@ works as listed):
 ## Contributing
 
 Bug reports and pull requests are welcome. If a stub doesn't match Swoole, please cite the relevant code in
-[swoole-src](https://github.com/swoole/swoole-src) at the matching release tag (e.g. `v6.2.7`). A few rules:
+[swoole-src](https://github.com/swoole/swoole-src) at the matching release tag (e.g. `v6.3.0`). A few rules:
 
 * Compare against swoole-src's actual C/C++ source. Don't use the `.stub.php` files shipped in swoole-src as a source;
   they aren't reliable for this work.
 * Don't hand-edit `src/swoole_library/`; it's copied from the matching [swoole/library](https://github.com/swoole/library)
   release.
-* Inline declarations must be valid PHP 8.2 syntax (the minimum PHP version Swoole 6.2 supports).
+* Inline declarations must be valid PHP 8.2 syntax (the minimum PHP version Swoole 6.3 supports).
 * Before submitting, run the same checks as CI:
 
   ```bash

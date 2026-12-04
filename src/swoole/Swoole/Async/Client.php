@@ -16,6 +16,8 @@ namespace Swoole\Async;
  * Before Swoole 6.0.0, this class was provided by the separate ext-async extension; it has been part of Swoole
  * itself since 6.0.0.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  * @since 6.0.0
  * @see \Swoole\Client

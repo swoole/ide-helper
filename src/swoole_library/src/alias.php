@@ -9,13 +9,33 @@
 
 declare(strict_types=1);
 
-if (SWOOLE_USE_SHORTNAME) {
-    class_alias(Swoole\Coroutine\WaitGroup::class, Co\WaitGroup::class, true);
-    class_alias(Swoole\Coroutine\Server::class, Co\Server::class, true);
-    class_alias(Swoole\Coroutine\Server\Connection::class, Co\Server\Connection::class, true);
-    class_alias(Swoole\Coroutine\FastCGI\Client::class, Co\FastCGI\Client::class, true);
-    class_alias(Swoole\Coroutine\FastCGI\Client\Exception::class, Co\FastCGI\Client\Exception::class, true);
-    class_alias(Swoole\Coroutine\FastCGI\Proxy::class, Co\FastCGI\Proxy::class, true);
+namespace {
+    if (SWOOLE_USE_SHORTNAME) {
+        class_alias(Swoole\Coroutine\WaitGroup::class, Co\WaitGroup::class, true);
+        class_alias(Swoole\Coroutine\Server::class, Co\Server::class, true);
+        class_alias(Swoole\Coroutine\Server\Connection::class, Co\Server\Connection::class, true);
+    }
+
+    class_alias(Swoole\Process\Manager::class, Swoole\Process\ProcessManager::class, true);
 }
 
-class_alias(Swoole\Process\Manager::class, Swoole\Process\ProcessManager::class, true);
+namespace Co {
+    use Swoole\Coroutine;
+
+    if (SWOOLE_USE_SHORTNAME) {
+        function run(callable $fn, mixed ...$args): bool
+        {
+            return \Swoole\Coroutine\run($fn, ...$args);
+        }
+
+        function go(callable $fn, mixed ...$args): int|false
+        {
+            return Coroutine::create($fn, ...$args);
+        }
+
+        function defer(callable $fn): void
+        {
+            Coroutine::defer($fn);
+        }
+    }
+}

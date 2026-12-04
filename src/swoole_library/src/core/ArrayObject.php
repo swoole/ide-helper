@@ -13,6 +13,7 @@ namespace Swoole;
 
 use Swoole\Exception\ArrayKeyNotExists;
 
+// Serializable remains necessary to read legacy C-format payloads; new payloads use __serialize().
 class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
 {
     /**
@@ -63,20 +64,12 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
         return count($this->array);
     }
 
-    /**
-     * @return mixed
-     */
-    #[\ReturnTypeWillChange]
-    public function current()
+    public function current(): mixed
     {
         return current($this->array);
     }
 
-    /**
-     * @return mixed
-     */
-    #[\ReturnTypeWillChange]
-    public function key()
+    public function key(): int|string|null
     {
         return key($this->array);
     }
@@ -86,39 +79,32 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
         return $this->key() !== null;
     }
 
-    /**
-     * @return mixed
-     */
-    #[\ReturnTypeWillChange]
-    public function rewind()
+    public function rewind(): void
     {
-        return reset($this->array);
+        reset($this->array);
+    }
+
+    public function next(): void
+    {
+        next($this->array);
     }
 
     /**
-     * @return mixed
-     */
-    #[\ReturnTypeWillChange]
-    public function next()
-    {
-        return next($this->array);
-    }
-
-    /**
-     * @return ArrayObject|StringObject
+     * @return mixed the value at the given key, with a string or an array wrapped in a StringObject or an ArrayObject
      */
     public function get(mixed $key)
     {
         // A null key is the empty string for PHP, which deprecates passing it as null as of PHP 8.5.
         $key = $key ?? '';
         if (!$this->exists($key)) {
-            throw new ArrayKeyNotExists($key);
+            throw new ArrayKeyNotExists((string) $key);
         }
         return static::detectType($this->array[$key]);
     }
 
     /**
-     * @return ArrayObject|StringObject
+     * @return mixed the value at the given key (with a string or an array wrapped in a StringObject or an
+     *               ArrayObject), or the default value if the key does not exist
      */
     public function getOr(mixed $key, mixed $default = null)
     {
@@ -219,10 +205,9 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return mixed|null
+     * Array access returns the raw value, like a native array; get() provides wrapped values.
      */
-    #[\ReturnTypeWillChange]
-    public function offsetGet(mixed $key)
+    public function offsetGet(mixed $key): mixed
     {
         $key = $key ?? '';
         if (!array_key_exists($key, $this->array)) {
@@ -231,9 +216,16 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
         return $this->array[$key];
     }
 
+    /**
+     * A null key appends the value: it is what PHP passes for `$array[] = $value`, which it does not tell from
+     * `$array[null] = $value`. To write to the empty-string key, pass '' or use set().
+     */
     public function offsetSet(mixed $key, mixed $value): void
     {
-        $key = $key ?? '';
+        if ($key === null) {
+            $this->array[] = $value;
+            return;
+        }
 
         $this->array[$key] = $value;
     }
@@ -244,10 +236,9 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return bool
+     * Match isset() on a native array. Use exists() to include keys whose value is null.
      */
-    #[\ReturnTypeWillChange]
-    public function offsetExists(mixed $key)
+    public function offsetExists(mixed $key): bool
     {
         $key = $key ?? '';
         return isset($this->array[$key]);
@@ -265,7 +256,7 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return mixed
+     * @return int|string|false the key of the first matching element, or false if the value is not found
      */
     public function indexOf(mixed $value, bool $strict = true)
     {
@@ -273,7 +264,8 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return mixed
+     * @return int|string|null the key of the last matching element, or null (unlike indexOf()) if the value is not
+     *                         found
      */
     public function lastIndexOf(mixed $value, bool $strict = true)
     {
@@ -284,7 +276,7 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return mixed
+     * @return int|string|false the key of the first matching element, or false if the value is not found
      */
     public function search(mixed $needle, bool $strict = true)
     {
@@ -301,9 +293,14 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
         return serialize($this->array);
     }
 
-    public function unserialize(string|\Stringable|StringObject $string): self
+    /**
+     * Only allow object classes explicitly when restoring trusted data.
+     *
+     * @param bool|list<class-string> $allowed_classes
+     */
+    public function unserialize(string|\Stringable|StringObject $string, bool|array $allowed_classes = false): self
     {
-        $this->array = (array) unserialize((string) $string);
+        $this->array = (array) unserialize((string) $string, ['allowed_classes' => $allowed_classes]);
         return $this;
     }
 
@@ -339,7 +336,7 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
         return array_unshift($this->array, $value);
     }
 
-    public function append(...$values): ArrayObject
+    public function append(mixed ...$values): ArrayObject
     {
         array_push($this->array, ...$values);
         return $this;
@@ -395,10 +392,13 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return ArrayObject|mixed|StringObject
+     * @return mixed a randomly picked value, with a string or an array wrapped in a StringObject or an ArrayObject
      */
     public function randomGet()
     {
+        if ($this->isEmpty()) {
+            return null;
+        }
         return static::detectType($this->array[array_rand($this->array, 1)]);
     }
 
@@ -409,27 +409,20 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
         return $this;
     }
 
-    /**
-     * @param array $args
-     */
-    public function map(callable $fn, ...$args): static
+    public function map(callable $fn, array ...$args): static
     {
         return new static(array_map($fn, $this->array, ...$args)); // @phpstan-ignore new.static
     }
 
     /**
-     * @param null $initial
      * @return mixed
      */
-    public function reduce(callable $fn, $initial = null)
+    public function reduce(callable $fn, mixed $initial = null)
     {
         return array_reduce($this->array, $fn, $initial);
     }
 
-    /**
-     * @param array $args
-     */
-    public function keys(...$args): static
+    public function keys(mixed ...$args): static
     {
         return new static(array_keys($this->array, ...$args)); // @phpstan-ignore new.static
     }
@@ -587,7 +580,7 @@ class ArrayObject implements \ArrayAccess, \Serializable, \Countable, \Iterator
     }
 
     /**
-     * @return ArrayObject|mixed|StringObject
+     * @return mixed the value as is, with a string or an array wrapped in a StringObject or an ArrayObject
      */
     protected static function detectType(mixed $value)
     {

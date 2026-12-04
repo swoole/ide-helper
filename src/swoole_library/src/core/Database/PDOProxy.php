@@ -12,6 +12,10 @@ declare(strict_types=1);
 namespace Swoole\Database;
 
 /**
+ * A lost connection is reported without replaying an ambiguous call. A later explicit call reconnects.
+ * setRetryOnLostConnection(true) opts in to replay outside transactions; only use it for repeatable work.
+ * Pools restore the policy from PDOConfig::withRetryOnLostConnection() on every checkout.
+ *
  * @method \PDO __getObject()
  */
 class PDOProxy extends ObjectProxy
@@ -26,18 +30,13 @@ class PDOProxy extends ObjectProxy
 
     protected int $round = 0;
 
-    /**
-     * The number of transactions started through beginTransaction() and not ended through commit() or rollBack().
-     *
-     * It is what inTransaction() reports. Whether a call may reconnect is decided from $openTransaction, which also
-     * covers a transaction started by hand.
-     */
-    protected int $inTransaction = 0;
+    protected bool $retryOnLostConnection = false;
 
     /**
      * Whether the connection is inside a transaction, as PDO reported it right after the last call that reached the
      * server and could start or end one: exec(), query(), beginTransaction(), commit() and rollBack() of the proxy,
-     * and execute() of its statements. It decides whether a call that runs into a lost connection may reconnect.
+     * and execute() of its statements. It is what inTransaction() reports, and it decides whether a call that runs
+     * into a lost connection may reconnect.
      *
      * PDO is not asked before the call: on PostgreSQL a connection found dead by any call, a destructor included,
      * is reported as inside a transaction from then on, which says nothing about the transaction before it died.
@@ -61,6 +60,10 @@ class PDOProxy extends ObjectProxy
     public function __call(string $name, array $arguments)
     {
         if ($this->lost) {
+            if (in_array(strtolower($name), ['errorinfo', 'errorcode'], true)) {
+                // Diagnostics belong to the failed call, so reading them must not reconnect and clear them.
+                return $this->__object->{$name}(...$arguments);
+            }
             if (strcasecmp($name, 'rollBack') === 0) {
                 // The transaction died with the connection, and the server has rolled it back. Nothing to send.
                 return true;
@@ -80,7 +83,7 @@ class PDOProxy extends ObjectProxy
                 }
                 throw $e;
             }
-            if ($this->openTransaction) {
+            if ($this->openTransaction || !$this->retryOnLostConnection) {
                 // The transaction died with the connection. The caller is told, and the next call reconnects.
                 $this->markAsLost();
                 throw $e;
@@ -88,16 +91,18 @@ class PDOProxy extends ObjectProxy
             $this->reconnect();
             $ret = $this->__object->{$name}(...$arguments);
         }
+        // ERRMODE_SILENT and ERRMODE_WARNING report a lost connection as false plus errorInfo(), not as an exception.
+        // A false that is a lost connection is retried the same way; any other false is the caller's error.
+        if ($ret === false && !$this->lost && self::errorInfoIsLostConnection($this->__object->errorInfo())) {
+            if ($this->openTransaction || !$this->retryOnLostConnection) {
+                $this->markAsLost();
+                return false;
+            }
+            $this->reconnect();
+            $ret = $this->__object->{$name}(...$arguments);
+        }
         if ($changesTransaction) {
             $this->openTransaction = $this->__object->inTransaction();
-        }
-
-        if (strcasecmp($name, 'beginTransaction') === 0) {
-            $this->inTransaction++;
-        }
-
-        if ((strcasecmp($name, 'commit') === 0 || strcasecmp($name, 'rollback') === 0) && $this->inTransaction > 0) {
-            $this->inTransaction--;
         }
 
         // Not a statement but false when the call failed and the error mode is not the exception one.
@@ -108,6 +113,17 @@ class PDOProxy extends ObjectProxy
         return $ret;
     }
 
+    /** Opt in only when repeating the operation cannot duplicate effects. */
+    public function setRetryOnLostConnection(bool $retry): void
+    {
+        $this->retryOnLostConnection = $retry;
+    }
+
+    public function shouldRetryOnLostConnection(): bool
+    {
+        return $this->retryOnLostConnection;
+    }
+
     public function getRound(): int
     {
         return $this->round;
@@ -116,9 +132,8 @@ class PDOProxy extends ObjectProxy
     public function reconnect(): void
     {
         // Stays set when the constructor throws, e.g. while the server restarts: the next call tries again.
-        $this->lost  = true;
-        $constructor = $this->constructor;
-        parent::__construct($constructor());
+        $this->lost = true;
+        parent::__construct(($this->constructor)());
         $this->lost            = false;
         $this->openTransaction = false;
         $this->__object->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -129,26 +144,34 @@ class PDOProxy extends ObjectProxy
         }
     }
 
-    public function setAttribute(int $attribute, $value): bool
+    public function setAttribute(int $attribute, mixed $value): bool
     {
         $this->setAttributeContext[$attribute] = $value;
         return $this->__object->setAttribute($attribute, $value);
     }
 
+    /**
+     * Whether the connection is inside a transaction: one begun with beginTransaction() or by hand, e.g. with
+     * exec('BEGIN'), and not ended, by commit() or rollBack(), by exec('COMMIT'), or by a statement that commits
+     * implicitly. It is the state PDO reported after the last call that could start or end a transaction, and false
+     * for a connection known to be lost, whose transaction went down with it.
+     */
     public function inTransaction(): bool
     {
-        return $this->inTransaction > 0;
+        return $this->openTransaction;
     }
 
+    /**
+     * Forgets the transaction state the proxy recorded: when the pool hands the connection out, or after it rolled the
+     * transaction back on the PDO object.
+     */
     public function reset(): void
     {
-        $this->inTransaction   = 0;
         $this->openTransaction = false;
     }
 
     /**
-     * Whether the connection is inside a transaction, begun with beginTransaction() or by hand, as PDO reported it
-     * after the last call through the proxy or one of its statements that could start or end one.
+     * The same as inTransaction(), which the statements of the proxy call.
      *
      * @internal
      */
@@ -189,7 +212,14 @@ class PDOProxy extends ObjectProxy
     public function markAsLost(): void
     {
         $this->lost            = true;
-        $this->inTransaction   = 0;
         $this->openTransaction = false;
+    }
+
+    /**
+     * @param array{0?: string, 1?: int|string|null, 2?: string|null}|array $info PDO::errorInfo()
+     */
+    private static function errorInfoIsLostConnection(array $info): bool
+    {
+        return DetectsLostConnections::causedByErrorInfo($info);
     }
 }

@@ -22,6 +22,8 @@ namespace Swoole\WebSocket;
  * \Swoole\Coroutine::sleep()) could reach the "message" callback even when the callback rejected the handshake
  * afterwards.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @not-serializable Objects of this class cannot be serialized, unless PHP is compiled with Zend Thread Safety (ZTS)
  *                   enabled and Swoole is installed with the "--enable-swoole-thread" configuration option, in
  *                   which case they are serializable so that they can be handed over to worker threads.
@@ -147,9 +149,11 @@ class Server extends \Swoole\Http\Server
      *                     frame), or FALSE when the data isn't a complete, well-formed WebSocket frame. Since Swoole
      *                     6.2.3, a control frame (close, ping, or pong) with the compression flag
      *                     SWOOLE_WEBSOCKET_FLAG_RSV1 set counts as malformed too, since control frames must never be
-     *                     compressed. Swoole itself declares the return type as \Swoole\WebSocket\Frame (that's what
-     *                     reflection reports), but the method does return FALSE in these cases, so the stub declares
-     *                     it as Frame|false.
+     *                     compressed. Since Swoole 6.3.0, so does a control frame that isn't marked final or carries
+     *                     more than 125 bytes of payload, both of which the WebSocket protocol forbids. Before Swoole
+     *                     6.3.0, Swoole declared the return type as \Swoole\WebSocket\Frame (that's what reflection
+     *                     reported), although the method returned FALSE in these cases; since 6.3.0, it's declared as
+     *                     Frame|false.
      * @see \Swoole\WebSocket\Server::pack()
      * @see \Swoole\WebSocket\Frame::unpack()
      * @see \Swoole\WebSocket\CloseFrame

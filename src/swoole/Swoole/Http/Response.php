@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Swoole\Http;
 
 use Swoole\Coroutine\Socket;
+use Swoole\SendFile;
 use Swoole\WebSocket\Frame;
 
 /**
@@ -488,19 +489,39 @@ class Response
      * way to serve files of any size. Header "Content-Type" is set based on the file extension automatically, unless
      * it has been set explicitly. This method can't be used after method Response::write(); use one or the other.
      *
-     * @param string $filename Path to the file to send. It must be a regular file, and must not be empty.
+     * The signature of this method changed in Swoole 6.3.0:
+     *   - before: public function sendfile(string $filename, int $offset = 0, int $length = 0): bool
+     *   - now:    public function sendfile(SendFile|string $filename, int $offset = 0, int $length = 0, bool $delete_file = false): bool
+     *
+     * Since Swoole 6.3.0, the file can also be described by a \Swoole\SendFile object, passed in place of the file
+     * name; in that case, no argument may follow it (a \ValueError is thrown otherwise), and the offset, the length,
+     * and whether to delete the file are taken from the properties of the object, e.g.,
+     * ```php
+     * $file = new Swoole\SendFile('/tmp/report-1234.csv');
+     * $file->deleteAfterSend = true;
+     * $response->sendfile($file);
+     * ```
+     *
+     * @param SendFile|string $filename Path to the file to send, or (since Swoole 6.3.0) a \Swoole\SendFile object
+     *                                  describing it. It must be a regular file, and the path must not be empty. A path
+     *                                  containing null bytes makes this method throw a \ValueError.
      * @param int $offset Offset in bytes from the beginning of the file where the data to send starts. Default is 0
      *                    (from the beginning of the file).
      * @param int $length Number of bytes to send. Default is 0, meaning everything from the offset to the end of the
      *                    file.
+     * @param bool $delete_file Whether to delete the file once Swoole is done with it, i.e., once it has been sent, or
+     *                          once the connection has gone away before then (since Swoole 6.3.0). When this method
+     *                          fails before sending anything (e.g., the file is not a regular file), the file is left
+     *                          untouched.
      * @return bool Return TRUE on success; return FALSE when failed, e.g., when the file doesn't exist or is not a
      *              regular file, when the offset/length given exceeds the size of the file, when chunked transfer
      *              encoding is in use (method Response::write() has been called), or when the response has been
      *              finished or detached.
      * @see \Swoole\Http\Response::end()
      * @see \Swoole\Http\Response::write()
+     * @see \Swoole\SendFile
      */
-    public function sendfile(string $filename, int $offset = 0, int $length = 0): bool
+    public function sendfile(SendFile|string $filename, int $offset = 0, int $length = 0, bool $delete_file = false): bool
     {
     }
 
@@ -643,6 +664,41 @@ class Response
      * @see \Swoole\Http\Response::disconnect()
      */
     public function close(): bool
+    {
+    }
+
+    /**
+     * Internal helper that sends a static file (one matched by server option "document_root") over an HTTP/2
+     * connection of a \Swoole\Http\Server. It's called by Swoole itself; it isn't meant to be called from PHP code.
+     *
+     * @param Request $request The request asking for the static file.
+     * @since 6.3.0
+     */
+    private function sendStaticFile(Request $request): void
+    {
+    }
+
+    /**
+     * Internal helper that sends the response body given over an HTTP/2 connection and finishes the response. It's
+     * called by Swoole itself (e.g., from method end()); it isn't meant to be called from PHP code.
+     *
+     * @param string $content The response body to send.
+     * @since 6.3.0
+     */
+    private function sendHttp2Response(string $content): void
+    {
+    }
+
+    /**
+     * Internal helper that sends a file (or part of it) as the response body over an HTTP/2 connection. It's called by
+     * Swoole itself (e.g., from method sendfile()); it isn't meant to be called from PHP code.
+     *
+     * @param string $file Path of the file to send.
+     * @param int $offset Offset in bytes from the beginning of the file where the data to send starts.
+     * @param int $length Number of bytes to send.
+     * @since 6.3.0
+     */
+    private function sendHttp2File(string $file, int $offset, int $length): void
     {
     }
 }

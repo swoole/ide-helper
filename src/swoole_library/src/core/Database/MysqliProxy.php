@@ -12,11 +12,15 @@ declare(strict_types=1);
 namespace Swoole\Database;
 
 /**
+ * A lost connection is reported without replaying an ambiguous call. A later explicit call reconnects.
+ * setRetryOnLostConnection(true) opts in to replay outside transactions; only use it for repeatable work.
+ * Pools restore the policy from MysqliConfig::withRetryOnLostConnection() on every checkout.
+ *
  * @method \mysqli __getObject()
  */
 class MysqliProxy extends ObjectProxy
 {
-    public const IO_METHOD_REGEX = '/^(autocommit|begin_transaction|change_user|close|commit|execute_query|kill|multi_query|ping|prepare|query|real_connect|real_query|reap_async_query|refresh|release_savepoint|rollback|savepoint|select_db|send_query|set_charset|ssl_set)$/i';
+    public const IO_METHOD_REGEX = '/^(autocommit|begin_transaction|change_user|commit|execute_query|kill|multi_query|ping|prepare|query|real_connect|real_query|reap_async_query|refresh|release_savepoint|rollback|savepoint|select_db|send_query|set_charset|ssl_set)$/i';
 
     public const IO_ERRORS = [
         2002, // MYSQLND_CR_CONNECTION_ERROR
@@ -27,16 +31,19 @@ class MysqliProxy extends ObjectProxy
     /** @var \mysqli */
     protected $__object;
 
-    protected string $charsetContext;
+    protected string $charsetContext = '';
 
     protected array $setOptContext = [];
 
-    protected array $changeUserContext;
+    /** @var array{string, \SensitiveParameterValue, ?string}|array{} */
+    protected array $changeUserContext = [];
 
     /** @var callable */
     protected $constructor;
 
     protected int $round = 0;
+
+    protected bool $retryOnLostConnection = false;
 
     /**
      * Whether a transaction was started with begin_transaction() and not yet ended with commit() or rollback().
@@ -50,6 +57,14 @@ class MysqliProxy extends ObjectProxy
      */
     protected bool $autocommitDisabled = false;
 
+    /**
+     * The last autocommit() that succeeded. Reconnect restores it. Null until autocommit() is called,
+     * so a connection that never changed the server default is left on that default.
+     */
+    protected ?bool $autocommitMode = null;
+
+    private bool $lost = false;
+
     public function __construct(callable $constructor)
     {
         parent::__construct($constructor());
@@ -58,12 +73,15 @@ class MysqliProxy extends ObjectProxy
 
     public function __call(string $name, array $arguments)
     {
+        if ($this->lost && strcasecmp($name, 'close') !== 0) {
+            $this->reconnect();
+        }
         for ($n = 3; $n--;) {
             // Under the default report mode (MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT since PHP 8.1) a failure
             // throws a mysqli_sql_exception instead of returning false; both forms are handled the same way below.
             $exception = null;
             try {
-                $ret = @$this->__object->{$name}(...$arguments);
+                $ret = $this->__object->{$name}(...$arguments);
             } catch (\mysqli_sql_exception $exception) {
                 $ret = false;
             }
@@ -90,12 +108,12 @@ class MysqliProxy extends ObjectProxy
                     }
                     throw new MysqliException($this->__object->error, $errno);
                 }
-                if ($this->inTransaction()) {
+                if ($this->inTransaction() || !$this->retryOnLostConnection) {
                     // The transaction died with the connection. Reconnecting and re-running this one call would
                     // silently drop what ran before it in the transaction, and run this call, and the commit(), on
                     // a fresh connection outside of any transaction. The caller has to see the lost connection and
                     // redo the whole unit of work; the next call, outside the transaction, reconnects as usual.
-                    $this->reset();
+                    $this->markAsLost();
                     if ($exception) {
                         throw $exception;
                     }
@@ -115,12 +133,38 @@ class MysqliProxy extends ObjectProxy
                 $this->inTransaction = false;
             } elseif (strcasecmp($name, 'autocommit') === 0) {
                 // By position or by name: mysqli::autocommit(bool $enable).
-                $this->autocommitDisabled = !($arguments[0] ?? $arguments['enable'] ?? true);
+                $enable                   = (bool) ($arguments[0] ?? $arguments['enable'] ?? true);
+                $this->autocommitDisabled = !$enable;
+                $this->autocommitMode     = $enable;
             }
             break;
         }
         /* @noinspection PhpUndefinedVariableInspection */
         return $ret;
+    }
+
+    /** Opt in only when repeating the operation cannot duplicate effects. */
+    public function setRetryOnLostConnection(bool $retry): void
+    {
+        $this->retryOnLostConnection = $retry;
+    }
+
+    public function shouldRetryOnLostConnection(): bool
+    {
+        return $this->retryOnLostConnection;
+    }
+
+    /** @internal */
+    public function isLost(): bool
+    {
+        return $this->lost;
+    }
+
+    /** @internal */
+    public function markAsLost(): void
+    {
+        $this->lost = true;
+        $this->reset();
     }
 
     public function getRound(): int
@@ -130,8 +174,9 @@ class MysqliProxy extends ObjectProxy
 
     public function reconnect(): void
     {
-        $constructor = $this->constructor;
-        parent::__construct($constructor());
+        $this->lost = true;
+        parent::__construct(($this->constructor)());
+        $this->lost = false;
         $this->round++;
         $this->reset();
         /* restore context */
@@ -142,8 +187,25 @@ class MysqliProxy extends ObjectProxy
             $this->__object->set_opt($opt, $val);
         }
         if (!empty($this->changeUserContext)) {
-            $this->__object->change_user(...$this->changeUserContext);
+            [$username, $password, $database] = $this->changeUserContext;
+            $this->__object->change_user($username, $password->getValue(), $database);
         }
+        if ($this->autocommitMode !== null) {
+            $this->__object->autocommit($this->autocommitMode);
+            $this->autocommitDisabled = !$this->autocommitMode;
+        }
+    }
+
+    /**
+     * Records the autocommit mode without sending it. The pool calls this after it has turned autocommit
+     * back on while cleaning a returned connection, so a later reconnect does not turn it off again.
+     *
+     * @internal
+     */
+    public function rememberAutocommit(bool $enable): void
+    {
+        $this->autocommitMode     = $enable;
+        $this->autocommitDisabled = !$enable;
     }
 
     /**
@@ -167,13 +229,13 @@ class MysqliProxy extends ObjectProxy
         $this->autocommitDisabled = false;
     }
 
-    public function options(int $option, $value): bool
+    public function options(int $option, mixed $value): bool
     {
         $this->setOptContext[$option] = $value;
         return $this->__object->options($option, $value);
     }
 
-    public function set_opt(int $option, $value): bool
+    public function set_opt(int $option, mixed $value): bool
     {
         return $this->options($option, $value);
     }
@@ -184,9 +246,12 @@ class MysqliProxy extends ObjectProxy
         return $this->__object->set_charset($charset);
     }
 
-    public function change_user(string $user, string $password, ?string $database): bool
+    public function change_user(string $username, #[\SensitiveParameter] string $password, ?string $database): bool
     {
-        $this->changeUserContext = [$user, $password, $database];
-        return $this->__object->change_user($user, $password, $database);
+        $result = $this->__object->change_user($username, $password, $database);
+        if ($result) {
+            $this->changeUserContext = [$username, new \SensitiveParameterValue($password), $database];
+        }
+        return $result;
     }
 }

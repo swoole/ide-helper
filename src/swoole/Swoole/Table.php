@@ -11,9 +11,10 @@ namespace Swoole;
  *   - Memory used by a table is not limited by the PHP ini setting "memory_limit".
  *   - Every row has a spin lock in its header, but only the lock of the row sitting in a main slot is ever used: it
  *     guards that slot together with all the rows chained to it in its hash conflict list. Methods
- *     \Swoole\Table::set(), \Swoole\Table::get(), \Swoole\Table::del(), \Swoole\Table::delete(),
- *     \Swoole\Table::exists(), \Swoole\Table::exist(), \Swoole\Table::incr(), and \Swoole\Table::decr(), as well as
- *     the traversal methods \Swoole\Table::rewind() and \Swoole\Table::next(), take that lock automatically. i.e.,
+ *     \Swoole\Table::set(), \Swoole\Table::add(), \Swoole\Table::update(), \Swoole\Table::cmpset(),
+ *     \Swoole\Table::get(), \Swoole\Table::getdel(), \Swoole\Table::del(), \Swoole\Table::delete(),
+ *     \Swoole\Table::cmpdel(), \Swoole\Table::exists(), \Swoole\Table::exist(), \Swoole\Table::incr(), and
+ *     \Swoole\Table::decr(), as well as the traversal methods \Swoole\Table::rewind() and \Swoole\Table::next(), take that lock automatically. i.e.,
  *     the table is not lock-free, but locking is fine-grained and handled internally, thus no manual locking is
  *     needed. Method \Swoole\Table::count() doesn't take it: it reads the atomic row counter directly. Methods
  *     \Swoole\Table::current(), \Swoole\Table::key(), and \Swoole\Table::valid() don't take it either: they read
@@ -38,6 +39,8 @@ namespace Swoole;
  *    * \Swoole\Table::offsetGet()
  *    * \Swoole\Table::offsetSet()
  *    * \Swoole\Table::offsetUnset()
+ *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
  *
  * @not-serializable Objects of this class cannot be serialized.
  * @template TRow
@@ -229,8 +232,11 @@ class Table implements \Iterator, \Countable
      *   - When a new row is added, columns missing from $value (or having a NULL value in it) are initialized to 0
      *     for numeric columns, and to an empty string for string columns. When an existing row is updated, only the
      *     columns present in $value are updated; elements of $value not matching any column name are ignored.
-     *   - The maximum length of a key is 63 bytes. When a longer key is given, a warning "key[...] is too long" is
-     *     triggered and only the first 63 bytes of the key are used.
+     *   - A key must be 1 to 63 bytes long. Since Swoole 6.3.0, an empty key, or a longer one, makes this method (and
+     *     every other method of this class taking a key) return FALSE with a warning ("key must not be empty" or "key
+     *     length exceeds the limit of 63 bytes"), without touching the table. Before 6.3.0, a longer key triggered a
+     *     warning "key[...] is too long" and only its first 63 bytes were used, so two keys sharing the same first 63
+     *     bytes ended up in the same row.
      *   - A string value longer than the size of its column is truncated, and a warning "string value is too long" is
      *     triggered. Note that column sizes are rounded up to a multiple of 8 bytes: given a column defined as
      *     $table->column('str_value', Table::TYPE_STRING, 5), setting the value 'world 123456789' on it stores
@@ -242,12 +248,93 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks manually.
      * Same for method \Swoole\Table::get() and \Swoole\Table::del().
      *
-     * @param string $key The key of the row. If the key already exists, the existing row will be updated.
+     * To add a row only when the key doesn't exist yet, or to update one only when it does, use method
+     * \Swoole\Table::add() or \Swoole\Table::update() instead (since Swoole 6.3.0).
+     *
+     * @param string $key The key of the row (1 to 63 bytes). If the key already exists, the existing row will be
+     *                    updated.
      * @param array $value The value of the row. The keys of the array must be the same as the column names.
      * @return bool TRUE on success, FALSE on failure.
      * @see \Swoole\Table::__construct()
+     * @see \Swoole\Table::add()
+     * @see \Swoole\Table::update()
+     * @see \Swoole\Table::cmpset()
      */
     public function set(string $key, array $value): bool
+    {
+    }
+
+    /**
+     * Add a new row to the table, only if no row with the same key exists yet.
+     *
+     * The check and the insertion happen in one step, under the lock of the row, so when several processes try to add
+     * the same key at the same time, exactly one of them succeeds. Columns missing from $values are initialized to 0
+     * for numeric columns, and to an empty string for string columns; elements of $values not matching any column name
+     * are ignored. Values are converted and truncated the same way as in method \Swoole\Table::set().
+     *
+     * This method returns FALSE with a warning "failed to add('...'), unable to allocate memory" when the row has to be
+     * appended to a hash conflict list but the memory reserved for hash conflicts is used up (see the
+     * $conflict_proportion parameter of the constructor).
+     *
+     * @param string $key The key of the row (1 to 63 bytes).
+     * @param array $values The values of the row, keyed by column name.
+     * @return bool TRUE if the row was added; FALSE if a row with the same key already exists, or on failure.
+     * @see \Swoole\Table::set()
+     * @see \Swoole\Table::update()
+     * @since 6.3.0
+     */
+    public function add(string $key, array $values): bool
+    {
+    }
+
+    /**
+     * Update an existing row of the table, only if it exists.
+     *
+     * Unlike method \Swoole\Table::set(), this method never adds a new row. Only the columns present in $values are
+     * updated; elements of $values not matching any column name are ignored. Values are converted and truncated the
+     * same way as in method \Swoole\Table::set().
+     *
+     * @param string $key The key of the row (1 to 63 bytes).
+     * @param array $values The new values, keyed by column name.
+     * @return bool TRUE if the row was updated; FALSE if no row with the key exists, or on failure.
+     * @see \Swoole\Table::set()
+     * @see \Swoole\Table::add()
+     * @see \Swoole\Table::cmpset()
+     * @since 6.3.0
+     */
+    public function update(string $key, array $values): bool
+    {
+    }
+
+    /**
+     * Update an existing row of the table, only if some of its columns currently hold the values expected
+     * ("compare and set").
+     *
+     * The comparison and the update happen in one step, under the lock of the row, so no other process can change the
+     * row in between. This makes it possible to update a row safely from several processes without a lock of your own,
+     * e.g.,
+     * ```php
+     * do {
+     *     $row = $table->get('counter');
+     * } while (!$table->cmpset('counter', ['value' => $row['value']], ['value' => $row['value'] * 2]));
+     * ```
+     *
+     * Only the columns listed in $expected are compared, each one exactly: numbers must be equal (integer columns
+     * compare the integer value, float columns the float value), and strings must be equal byte for byte. Only the
+     * columns present in $values are then updated.
+     *
+     * @param string $key The key of the row (1 to 63 bytes).
+     * @param array $expected The values the row must currently hold, keyed by column name. It must not be empty, and
+     *                        each key must be the name of an existing column; otherwise a warning is triggered and
+     *                        FALSE is returned.
+     * @param array $values The new values, keyed by column name.
+     * @return bool TRUE if the row was updated; FALSE if no row with the key exists, if the row doesn't hold the values
+     *              expected, or on failure.
+     * @see \Swoole\Table::update()
+     * @see \Swoole\Table::cmpdel()
+     * @since 6.3.0
+     */
+    public function cmpset(string $key, array $expected, array $values): bool
     {
     }
 
@@ -257,7 +344,7 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::set() and \Swoole\Table::del().
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string|null $field The name of the column.
      * @return array|string|float|int|false The return value could be one of the following:
      *                                      - boolean false if the key doesn't exist, or if $field is given but
@@ -265,8 +352,35 @@ class Table implements \Iterator, \Countable
      *                                      - the value of the column (a string, float, or integer, depending on the
      *                                      type of the column) if $field is specified.
      *                                      - an array of all columns if $field is not specified.
+     * @see \Swoole\Table::getdel()
      */
     public function get(string $key, ?string $field = null): array|string|float|int|false
+    {
+    }
+
+    /**
+     * Get a row from the table, or a single column of a row, and delete the row ("get and delete").
+     *
+     * Reading the row and deleting it happen in one step, under the lock of the row, so when several processes call
+     * this method on the same key at the same time, exactly one of them gets the row. Note that the whole row is
+     * deleted even when only one column is asked for through $field.
+     *
+     * Like method \Swoole\Table::del(), don't call this method while traversing the table.
+     *
+     * @param string $key The key of the row (1 to 63 bytes).
+     * @param string|null $field The name of the column to return. When it doesn't match any column, FALSE is returned
+     *                           and the row is not deleted.
+     * @return array|string|float|int|false The return value could be one of the following:
+     *                                      - boolean false if the key doesn't exist, or if $field is given but
+     *                                      doesn't match any column. Nothing is deleted then.
+     *                                      - the value of the column (a string, float, or integer, depending on the
+     *                                      type of the column) if $field is specified.
+     *                                      - an array of all columns if $field is not specified.
+     * @see \Swoole\Table::get()
+     * @see \Swoole\Table::del()
+     * @since 6.3.0
+     */
+    public function getdel(string $key, ?string $field = null): array|string|float|int|false
     {
     }
 
@@ -300,10 +414,12 @@ class Table implements \Iterator, \Countable
      * list moves the first row of that list into the main slot and frees the memory the moved row used to occupy,
      * which in turn makes the traversal skip rows or return outdated data.
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @return bool Returns TRUE on success, FALSE if the key doesn't exist.
      * @alias This method has an alias of \Swoole\Table::delete().
      * @see \Swoole\Table::delete()
+     * @see \Swoole\Table::cmpdel()
+     * @see \Swoole\Table::getdel()
      */
     public function del(string $key): bool
     {
@@ -325,9 +441,33 @@ class Table implements \Iterator, \Countable
     }
 
     /**
+     * Delete a row from the table, only if some of its columns currently hold the values expected ("compare and
+     * delete").
+     *
+     * The comparison and the deletion happen in one step, under the lock of the row, so no other process can change the
+     * row in between. Only the columns listed in $expected are compared, the same way as in method
+     * \Swoole\Table::cmpset().
+     *
+     * Like method \Swoole\Table::del(), don't call this method while traversing the table.
+     *
+     * @param string $key The key of the row (1 to 63 bytes).
+     * @param array $expected The values the row must currently hold, keyed by column name. It must not be empty, and
+     *                        each key must be the name of an existing column; otherwise a warning is triggered and
+     *                        FALSE is returned.
+     * @return bool TRUE if the row was deleted; FALSE if no row with the key exists, if the row doesn't hold the values
+     *              expected, or on failure.
+     * @see \Swoole\Table::del()
+     * @see \Swoole\Table::cmpset()
+     * @since 6.3.0
+     */
+    public function cmpdel(string $key, array $expected): bool
+    {
+    }
+
+    /**
      * Check if a row exists or not in the table.
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @return bool TRUE if the row exists, FALSE otherwise.
      * @alias This method has an alias of \Swoole\Table::exist().
      * @see \Swoole\Table::exist()
@@ -341,7 +481,7 @@ class Table implements \Iterator, \Countable
      *
      * This method is an alias of method \Swoole\Table::exists().
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @return bool TRUE if the row exists, FALSE otherwise.
      * @alias Alias of method \Swoole\Table::exists().
      * @see \Swoole\Table::exists()
@@ -354,10 +494,10 @@ class Table implements \Iterator, \Countable
      * Atomically increment a row's column value.
      *
      * If the row doesn't exist yet, it is created first with all its columns initialized to 0 (or to an empty string
-     * for string columns), thus the column is incremented from 0. Note that the row is created before the column
-     * given is looked up, thus it stays in the table even when this method fails afterwards; when the failure is
-     * caused by a column that doesn't exist, the columns of that new row are left holding whatever its memory
-     * happened to contain, since they are initialized only after the column has been found.
+     * for string columns), thus the column is incremented from 0. Since Swoole 6.3.0, the column is checked before
+     * the row is created, so a call that fails because of the column leaves the table untouched. Before 6.3.0, the
+     * row was created first, so it stayed in the table even when the column didn't exist, with its columns holding
+     * whatever its memory happened to contain.
      *
      * This method also fails with warning "unable to allocate memory" and returns FALSE when a new row has to be
      * created but the memory reserved for hash conflicts is used up (see the $conflict_proportion parameter of the
@@ -366,19 +506,19 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::decr().
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string $column Column name. The column must exist and must be of type Table::TYPE_INT or
      *                       Table::TYPE_FLOAT; otherwise, a warning ("column[...] does not exist" or "can't execute
      *                       'incr' on a string type column") is triggered, no column value is incremented, and FALSE
      *                       is returned.
      * @param int|float $incrby The value to increment by. It's cast to an integer for columns of type Table::TYPE_INT,
      *                          and to a float for columns of type Table::TYPE_FLOAT.
-     * @return int|float The new value of the column. On failure, FALSE is returned at run time although the return
-     *                   type declared for this method is int|float. The type declared here matches the one the
-     *                   extension itself declares, i.e., the mismatch is in Swoole, not in this stub.
+     * @return int|float|false The new value of the column, or FALSE on failure. (Before Swoole 6.3.0, the return type
+     *                         declared by Swoole was int|float, although FALSE was returned on failure all the same;
+     *                         since 6.3.0, it's declared as int|float|false.)
      * @see \Swoole\Table::decr()
      */
-    public function incr(string $key, string $column, int|float $incrby = 1): int|float
+    public function incr(string $key, string $column, int|float $incrby = 1): int|float|false
     {
     }
 
@@ -386,10 +526,10 @@ class Table implements \Iterator, \Countable
      * Atomically decrement a row's column value.
      *
      * If the row doesn't exist yet, it is created first with all its columns initialized to 0 (or to an empty string
-     * for string columns), thus the column is decremented from 0. Note that the row is created before the column
-     * given is looked up, thus it stays in the table even when this method fails afterwards; when the failure is
-     * caused by a column that doesn't exist, the columns of that new row are left holding whatever its memory
-     * happened to contain, since they are initialized only after the column has been found. There is no lower
+     * for string columns), thus the column is decremented from 0. Since Swoole 6.3.0, the column is checked before
+     * the row is created, so a call that fails because of the column leaves the table untouched. Before 6.3.0, the
+     * row was created first, so it stayed in the table even when the column didn't exist, with its columns holding
+     * whatever its memory happened to contain. There is no lower
      * bound: the new value simply goes negative when the decrement is greater than the current value, for both
      * Table::TYPE_INT and Table::TYPE_FLOAT columns.
      *
@@ -400,19 +540,19 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::incr().
      *
-     * @param string $key The key of the row. Only the first 63 bytes of the key are used.
+     * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string $column Column name. The column must exist and must be of type Table::TYPE_INT or
      *                       Table::TYPE_FLOAT; otherwise, a warning ("column[...] does not exist" or "can't execute
      *                       'decr' on a string type column") is triggered, no column value is decremented, and FALSE
      *                       is returned.
      * @param int|float $incrby The value to decrement by. It's cast to an integer for columns of type Table::TYPE_INT,
      *                          and to a float for columns of type Table::TYPE_FLOAT.
-     * @return int|float The new value of the column. On failure, FALSE is returned at run time although the return
-     *                   type declared for this method is int|float. The type declared here matches the one the
-     *                   extension itself declares, i.e., the mismatch is in Swoole, not in this stub.
+     * @return int|float|false The new value of the column, or FALSE on failure. (Before Swoole 6.3.0, the return type
+     *                         declared by Swoole was int|float, although FALSE was returned on failure all the same;
+     *                         since 6.3.0, it's declared as int|float|false.)
      * @see \Swoole\Table::incr()
      */
-    public function decr(string $key, string $column, int|float $incrby = 1): int|float
+    public function decr(string $key, string $column, int|float $incrby = 1): int|float|false
     {
     }
 

@@ -12,6 +12,8 @@ namespace Swoole\Server;
  * given), if option \Swoole\Constant::OPTION_EVENT_OBJECT is enabled on the server. Otherwise, the task ID and the
  * result data are passed to the callback as two separate arguments.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Constant::OPTION_EVENT_OBJECT
  * @see \Swoole\Server::task()
  * @see \Swoole\Server::finish()

@@ -13,7 +13,7 @@ namespace Swoole\Coroutine;
 
 use Swoole\Coroutine;
 
-function run(callable $fn, ...$args)
+function run(callable $fn, mixed ...$args): bool
 {
     $s       = new Scheduler();
     $options = Coroutine::getOptions();
@@ -24,38 +24,54 @@ function run(callable $fn, ...$args)
     return $s->start();
 }
 
-function go(callable $fn, ...$args)
+function go(callable $fn, mixed ...$args): int|false
 {
     return Coroutine::create($fn, ...$args);
 }
 
-function defer(callable $fn)
+function defer(callable $fn): void
 {
     Coroutine::defer($fn);
 }
 
-function batch(array $tasks, float $timeout = -1): array
+/**
+ * Returns partial results on timeout; unfinished tasks have null results and continue running.
+ *
+ * @param-out bool $completed Whether every task finished before the wait ended.
+ */
+function batch(array $tasks, float $timeout = -1, mixed &$completed = null): array
 {
     $wg = new WaitGroup(count($tasks));
     foreach ($tasks as $id => $task) {
         Coroutine::create(function () use ($wg, &$tasks, $id, $task) {
-            $tasks[$id] = null;
-            $tasks[$id] = $task();
-            $wg->done();
+            try {
+                $tasks[$id] = null;
+                $tasks[$id] = $task();
+            } finally {
+                // A task that exits early (an exception, or a fatal in the coroutine) must not
+                // leave the counter above zero: wait() with no timeout would then block forever.
+                $wg->done();
+            }
         });
     }
-    $wg->wait($timeout);
+    $completed = $wg->wait($timeout);
     return $tasks;
 }
 
 function parallel(int $n, callable $fn): void
 {
+    if ($n < 0) {
+        throw new \InvalidArgumentException('The number of parallel tasks must not be negative');
+    }
     $count = $n;
     $wg    = new WaitGroup($n);
     while ($count--) {
         Coroutine::create(function () use ($fn, $wg) {
-            $fn();
-            $wg->done();
+            try {
+                $fn();
+            } finally {
+                $wg->done();
+            }
         });
     }
     $wg->wait();
@@ -70,26 +86,31 @@ function parallel(int $n, callable $fn): void
  * @param array $list A list of key/value paired input data.
  * @param callable $fn The callback function to apply to each item on the list. The callback takes on two parameters.
  *                     The list parameter's value being the first, and the key/index second.
- * @param float $timeout > 0 means waiting for the specified number of seconds. other means no waiting.
+ * @param float $timeout Positive values bound the wait in seconds; non-positive values wait indefinitely.
+ * @param-out bool $completed Whether every task finished before the wait ended. On timeout, unfinished tasks
+ *                            have null results and continue running.
  * @return array Returns an array containing the results of applying the callback function to the corresponding value
  *               and key of the list (used as arguments for the callback). The returned array will preserve the keys of
  *               the list.
  */
-function map(array $list, callable $fn, float $timeout = -1): array
+function map(array $list, callable $fn, float $timeout = -1, mixed &$completed = null): array
 {
     $wg = new WaitGroup(count($list));
     foreach ($list as $id => $elem) {
         Coroutine::create(function () use ($wg, &$list, $id, $elem, $fn): void {
-            $list[$id] = null;
-            $list[$id] = $fn($elem, $id);
-            $wg->done();
+            try {
+                $list[$id] = null;
+                $list[$id] = $fn($elem, $id);
+            } finally {
+                $wg->done();
+            }
         });
     }
-    $wg->wait($timeout);
+    $completed = $wg->wait($timeout);
     return $list;
 }
 
-function deadlock_check()
+function deadlock_check(): void
 {
     $all_coroutines = Coroutine::list();
     $count          = Coroutine::stats()['coroutine_num'];

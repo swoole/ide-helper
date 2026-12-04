@@ -149,39 +149,37 @@ class Admin
             }
         );
 
-        $server->addCommand('close_session', $accepted_process_types, [self::class, 'handlerCloseSession']);
-        $server->addCommand('get_version_info', $accepted_process_types, [self::class, 'handlerGetVersionInfo']);
-        $server->addCommand('get_worker_info', $accepted_process_types, [self::class, 'handlerGetWorkerInfo']);
-        $server->addCommand('get_timer_list', $accepted_process_types, [self::class, 'handlerGetTimerList']);
-        $server->addCommand('get_coroutine_list', $accepted_process_types, [self::class, 'handlerGetCoroutineList']);
-        $server->addCommand('get_objects', $accepted_process_types, [self::class, 'handlerGetObjects']);
-        $server->addCommand('get_class_info', $accepted_process_types, [self::class, 'handlerGetClassInfo']);
-        $server->addCommand('get_function_info', $accepted_process_types, [self::class, 'handlerGetFunctionInfo']);
-        $server->addCommand('get_object_by_handle', $accepted_process_types, [self::class, 'handlerGetObjectByHandle']);
-        $server->addCommand('get_server_cpu_usage', $accepted_process_types, [self::class, 'handlerGetServerCpuUsage']);
+        $server->addCommand('close_session', $accepted_process_types, self::handlerCloseSession(...));
+        $server->addCommand('get_version_info', $accepted_process_types, self::handlerGetVersionInfo(...));
+        $server->addCommand('get_worker_info', $accepted_process_types, self::handlerGetWorkerInfo(...));
+        $server->addCommand('get_timer_list', $accepted_process_types, self::handlerGetTimerList(...));
+        $server->addCommand('get_coroutine_list', $accepted_process_types, self::handlerGetCoroutineList(...));
+        $server->addCommand('get_objects', $accepted_process_types, self::handlerGetObjects(...));
+        $server->addCommand('get_class_info', $accepted_process_types, self::handlerGetClassInfo(...));
+        $server->addCommand('get_function_info', $accepted_process_types, self::handlerGetFunctionInfo(...));
+        $server->addCommand('get_object_by_handle', $accepted_process_types, self::handlerGetObjectByHandle(...));
+        $server->addCommand('get_server_cpu_usage', $accepted_process_types, self::handlerGetServerCpuUsage(...));
         $server->addCommand(
             'get_server_memory_usage',
             $accepted_process_types,
-            [self::class, 'handlerGetServerMemoryUsage']
+            self::handlerGetServerMemoryUsage(...)
         );
         $server->addCommand(
             'get_static_property_value',
             $accepted_process_types,
-            [self::class, 'handlerGetStaticPropertyValue']
+            self::handlerGetStaticPropertyValue(...)
         );
         $server->addCommand(
             'get_defined_functions',
             $accepted_process_types,
-            [self::class, 'handlerGetDefinedFunctions']
+            self::handlerGetDefinedFunctions(...)
         );
-        $server->addCommand('get_declared_classes', $accepted_process_types, [self::class, 'handlerGetDeclaredClasses']);
+        $server->addCommand('get_declared_classes', $accepted_process_types, self::handlerGetDeclaredClasses(...));
 
         $server->addCommand(
             'gc_status',
             $accepted_process_types,
-            function (Server $server, string $msg) {
-                return self::json(gc_status());
-            }
+            fn (Server $server, string $msg) => self::json(gc_status())
         );
 
         if (extension_loaded('opcache')) {
@@ -195,7 +193,7 @@ class Admin
         $server->addCommand(
             'getpid',
             $accepted_process_types,
-            fn (Server $server, string $msg) => self::json(['pid' => posix_getpid()])
+            fn (Server $server, string $msg) => self::json(['pid' => getmypid()])
         );
 
         $server->addCommand(
@@ -213,7 +211,7 @@ class Admin
             fn (Server $server, string $msg) => self::json(['files' => get_included_files()])
         );
 
-        $server->addCommand('get_resources', $accepted_process_types, [self::class, 'handlerGetResources']);
+        $server->addCommand('get_resources', $accepted_process_types, self::handlerGetResources(...));
 
         $server->addCommand(
             'get_defined_constants',
@@ -392,7 +390,8 @@ class Admin
 
     public static function start(Server $server): void
     {
-        $admin_server_uri = swoole_string($server->setting['admin_server']);
+        self::$accessToken = '';
+        $admin_server_uri  = swoole_string($server->setting['admin_server']);
         if ($admin_server_uri->startsWith('unix:/')) {
             swoole_error_log(SWOOLE_LOG_ERROR, "admin_server[{$server->setting['admin_server']}] is not supported");
             return;
@@ -400,26 +399,34 @@ class Admin
 
         if ($admin_server_uri->contains('@')) {
             [$access_name, $access_secret] = $admin_server_uri->split('@', 2)->get(0)->split(':', 2)->toArray();
+            if ($access_name === '' || $access_secret === '') {
+                throw new \InvalidArgumentException('admin_server requires nonempty access name and secret');
+            }
             self::$accessToken             = sha1($access_name . $access_secret);
             [$host, $port]                 = $admin_server_uri->split('@', 2)->get(1)->split(':', 2)->toArray();
         } else {
-            [$host, $port] = $admin_server_uri->split(':', 2)->toArray();
+            throw new \InvalidArgumentException('admin_server requires access_name:access_secret@host:port');
         }
 
         $admin_server = new Coroutine\Http\Server($host, intval($port));
 
-        $admin_server->handle('/api', function (Request $req, Response $resp) use ($server) {
+        $token           = self::$accessToken;
+        $serverReference = \WeakReference::create($server);
+        $admin_server->handle('/api', static function (Request $req, Response $resp) use ($serverReference, $token) {
+            $server = $serverReference->get();
+            if ($server === null) {
+                $resp->status(503);
+                $resp->end();
+                return;
+            }
             $path_array = swoole_string($req->server['request_uri'])->trim('/')->split('/');
-            if ($path_array->count() < 2 or $path_array->count() > 3) {
+            if ($path_array->count() < 2 || $path_array->count() > 3) {
                 $resp->status(403);
                 $resp->end(self::json('Bad API path', 4003));
                 return;
             }
 
             $resp->header('Server', 'swoole-admin-server');
-            $resp->header('Access-Control-Allow-Origin', '*');
-            $resp->header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-            $resp->header('Access-Control-Allow-Headers', 'X-ACCESS-TOKEN, X-ADMIN-SERVER-ACCESS-TOKEN');
 
             $method = $req->getMethod();
 
@@ -428,14 +435,11 @@ class Admin
                 return;
             }
 
-            $token = self::getAccessToken();
-            if (!empty($token)) {
-                $token_header = $req->header['x-admin-server-access-token'] ?? '';
-                if ($token_header !== $token) {
-                    $resp->status(403);
-                    $resp->end(self::json('Bad access token', 4003));
-                    return;
-                }
+            $token_header = $req->header['x-admin-server-access-token'] ?? '';
+            if (!hash_equals($token, $token_header)) {
+                $resp->status(403);
+                $resp->end(self::json('Bad access token', 4003));
+                return;
             }
 
             $cmd = $path_array->get(1)->toString();
@@ -956,12 +960,7 @@ class Admin
 
         $result['total'] = $total;
 
-        $result['memory_size'] = 0;
-        // TODO: Support other OS
-        if (PHP_OS_FAMILY === 'Linux') {
-            preg_match('#MemTotal:\s+(\d+) kB#i', file_get_contents('/proc/meminfo'), $match);
-            $result['memory_size'] = intval($match[1]) * 1024;
-        }
+        $result['memory_size'] = self::getMemorySize();
 
         return self::json($result);
     }
@@ -1015,7 +1014,17 @@ class Admin
         }
 
         $reflection = new \ReflectionClass($className);
-        $value      = $reflection->getStaticPropertyValue($propertyName, []);
+        if (!$reflection->hasProperty($propertyName)) {
+            return self::json('Static property not found', 4004);
+        }
+        $property = $reflection->getProperty($propertyName);
+        if (!$property->isPublic() || !$property->isStatic()) {
+            return self::json('Only public static properties can be inspected', 4003);
+        }
+        if (!$property->isInitialized()) {
+            return self::json('Static property is not initialized', 4004);
+        }
+        $value = $property->getValue();
 
         $result = [
             'value' => var_export($value, true),
@@ -1023,7 +1032,7 @@ class Admin
         return self::json($result);
     }
 
-    private static function handlerMulti(Server $server, array $list)
+    private static function handlerMulti(Server $server, array $list): array
     {
         $return_list = [];
         foreach ($list as $key => $content) {
@@ -1077,7 +1086,7 @@ class Admin
         return $return_list;
     }
 
-    private static function handlerGetAll(Server $server, StringObject $process, $cmd, $data, bool $json_decode = true)
+    private static function handlerGetAll(Server $server, StringObject $process, string $cmd, ?array $data, bool $json_decode = true): array
     {
         if ($process->equals('all')) {
             $result = self::handlerGetMaster($cmd, $data, $server, $json_decode) +
@@ -1117,19 +1126,19 @@ class Admin
         return $result;
     }
 
-    private static function handlerGetMaster($cmd, $data, Server $server, bool $json_decode = false)
+    private static function handlerGetMaster(string $cmd, ?array $data, Server $server, bool $json_decode = false): array
     {
         $list['master'] = $server->command($cmd, 0, SWOOLE_SERVER_COMMAND_MASTER, $data, $json_decode);
         return $list;
     }
 
-    private static function handlerGetManager($cmd, $data, Server $server, bool $json_decode = false)
+    private static function handlerGetManager(string $cmd, ?array $data, Server $server, bool $json_decode = false): array
     {
         $list['manager'] = $server->command($cmd, 0, SWOOLE_SERVER_COMMAND_MANAGER, $data, $json_decode);
         return $list;
     }
 
-    private static function handlerGetAllReactor($cmd, $data, Server $server, bool $json_decode = false)
+    private static function handlerGetAllReactor(string $cmd, ?array $data, Server $server, bool $json_decode = false): array
     {
         $list = [];
         if ($server->mode === SWOOLE_BASE) {
@@ -1147,7 +1156,7 @@ class Admin
         return $list;
     }
 
-    private static function handlerGetAllWorker($cmd, $data, Server $server, bool $json_decode = false)
+    private static function handlerGetAllWorker(string $cmd, ?array $data, Server $server, bool $json_decode = false): array
     {
         $process_type = SWOOLE_SERVER_COMMAND_EVENT_WORKER;
         $worker_num   = $server->setting['worker_num'];
@@ -1158,7 +1167,7 @@ class Admin
         return $list;
     }
 
-    private static function handlerGetAllTaskWorker($cmd, $data, Server $server, bool $json_decode = false)
+    private static function handlerGetAllTaskWorker(string $cmd, ?array $data, Server $server, bool $json_decode = false): array
     {
         $process_type = SWOOLE_SERVER_COMMAND_TASK_WORKER;
         $list         = [];
@@ -1172,21 +1181,82 @@ class Admin
         return $list;
     }
 
-    private static function getProcessCpuUsage($pid)
+    /**
+     * The size of the memory of the machine in bytes, or 0 on a system this is not known for.
+     */
+    private static function getMemorySize(): int
     {
-        // TODO: Support other OS
+        if (PHP_OS_FAMILY === 'Linux') {
+            preg_match('#MemTotal:\s+(\d+) kB#i', (string) file_get_contents('/proc/meminfo'), $match);
+            return intval($match[1] ?? 0) * 1024;
+        }
+        if (PHP_OS_FAMILY === 'Darwin') {
+            return intval(self::shellExec('sysctl -n hw.memsize 2>/dev/null'));
+        }
+        // Other systems are not supported.
+        return 0;
+    }
+
+    /**
+     * The output of a command, or an empty string where shell_exec() is disabled, as it often is on shared hosts. The
+     * figures that need a command are then unknown, as they are on the systems this class does not support.
+     */
+    private static function shellExec(string $command): string
+    {
+        return function_exists('shell_exec') ? (string) shell_exec($command) : '';
+    }
+
+    /**
+     * What ps reports of a process on macOS, which has no /proc.
+     *
+     * @return array{rss: int, time: int}|null the memory in use in bytes and the CPU time used in hundredths of
+     *                                         a second, or null when there is no such process
+     */
+    private static function getProcessInfoFromPs(string|int $pid): ?array
+    {
+        $pid    = $pid === 'self' ? getmypid() : intval($pid);
+        $output = $pid > 0 ? trim(self::shellExec("ps -o rss=,time= -p {$pid} 2>/dev/null")) : '';
+        // The memory in kilobytes, and the time as [[days-]hours:]minutes:seconds.hundredths.
+        if (!preg_match('#^(\d+)\s+(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)[.,](\d+)$#', $output, $match)) {
+            return null;
+        }
+        $seconds = ((intval($match[2]) * 24 + intval($match[3])) * 60 + intval($match[4])) * 60 + intval($match[5]);
+        return [
+            'rss'  => intval($match[1]) * 1024,
+            'time' => $seconds * 100 + intval(str_pad(substr($match[6], 0, 2), 2, '0')),
+        ];
+    }
+
+    /**
+     * @return array{0: int, 1?: int} the CPU time of the machine and that of the process, both in hundredths of a
+     *                                second and both counted from some point in the past: what is of use is how
+     *                                much each of them grows from one call to the next
+     */
+    private static function getProcessCpuUsage(string|int $pid): array
+    {
+        if (PHP_OS_FAMILY === 'Darwin') {
+            $info = self::getProcessInfoFromPs($pid);
+            // The time the processors of the machine had, busy or idle, is the time that passed on each of them.
+            return $info === null ? [0] : [intval(hrtime(true) / 1e7) * swoole_cpu_num(), $info['time']];
+        }
+        // Other systems are not supported.
         if (PHP_OS_FAMILY !== 'Linux' || !file_exists("/proc/{$pid}/stat")) {
             return [0];
         }
 
-        $statAll  = file_get_contents('/proc/stat');
-        $statProc = file_get_contents("/proc/{$pid}/stat");
+        $statAll  = @file_get_contents('/proc/stat');
+        $statProc = @file_get_contents("/proc/{$pid}/stat");
+        if ($statAll === false || $statProc === false) {
+            return [0];
+        }
 
         $dataAll = preg_split("/[ \t]+/", $statAll, 6);
-        assert($dataAll[0] === 'cpu', '/proc/stat malformed');
+        if (count($dataAll) < 5 || $dataAll[0] !== 'cpu') {
+            return [0];
+        }
         $dataProc = preg_split("/[ \t]+/", $statProc, 15);
 
-        if (isset($dataProc[13]) and isset($dataProc[14])) {
+        if (isset($dataProc[13], $dataProc[14])) {
             return [
                 (int) $dataAll[1] + (int) $dataAll[2] + (int) $dataAll[3] + (int) $dataAll[4],
                 (int) $dataProc[13] + (int) $dataProc[14],
@@ -1195,19 +1265,24 @@ class Admin
         return [(int) $dataAll[1] + (int) $dataAll[2] + (int) $dataAll[3] + (int) $dataAll[4]];
     }
 
-    private static function getProcessMemoryRealUsage($pid = 'self')
+    private static function getProcessMemoryRealUsage(string|int $pid = 'self'): int
     {
         $status = self::getProcessStatus($pid);
-        if (!is_array($status) || !isset($status['VmRSS'])) {
+        if (!isset($status['VmRSS'])) {
             return 0;
         }
         return intval($status['VmRSS']) * 1024;
     }
 
-    private static function getProcessStatus($pid = 'self')
+    private static function getProcessStatus(string|int $pid = 'self'): array
     {
         $array = [];
-        // TODO: Support other OS
+        if (PHP_OS_FAMILY === 'Darwin') {
+            $info = self::getProcessInfoFromPs($pid);
+            // Of what /proc/<pid>/status has on Linux, the memory in use is all that ps knows.
+            return $info === null ? $array : ['VmRSS' => intdiv($info['rss'], 1024) . ' kB'];
+        }
+        // Other systems are not supported.
         if (PHP_OS_FAMILY !== 'Linux' || !file_exists("/proc/{$pid}/status")) {
             return $array;
         }
@@ -1218,7 +1293,7 @@ class Admin
                 continue;
             }
             [$k, $v]   = swoole_string($l)->split(':');
-            $array[$k] = trim($v);
+            $array[$k] = trim((string) $v);
         }
         return $array;
     }
@@ -1284,7 +1359,7 @@ class Admin
         return true;
     }
 
-    private static function json($data, $code = 0)
+    private static function json(mixed $data, int $code = 0): string|false
     {
         $result = json_encode(['code' => $code, 'data' => $data], JSON_INVALID_UTF8_IGNORE);
         if (empty($result)) {

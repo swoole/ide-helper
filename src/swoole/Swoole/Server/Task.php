@@ -15,6 +15,8 @@ namespace Swoole\Server;
  * Note that turning on option \Swoole\Constant::OPTION_EVENT_OBJECT turns on option
  * \Swoole\Constant::OPTION_TASK_OBJECT as well, so it makes the onTask callback receive a Task object too.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Constant::OPTION_EVENT_OBJECT
  * @see \Swoole\Constant::OPTION_TASK_OBJECT
  * @see \Swoole\Constant::OPTION_TASK_ENABLE_COROUTINE

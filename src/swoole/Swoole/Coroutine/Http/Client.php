@@ -102,12 +102,14 @@ class Client
      * The body of the next request, as set using method Client::setData() or Client::post().
      *
      * It's NULL until a request body is set. An array value is sent as an urlencoded form (or as a multipart/form-data
-     * form when files have been added).
+     * form when files have been added). Since Swoole 6.3.0, it can also be a readable PHP stream resource (see method
+     * setData()), which is why no native type is declared for it here.
      *
+     * @var string|array|resource|null
      * @see \Swoole\Coroutine\Http\Client::setData()
      * @see \Swoole\Coroutine\Http\Client::post()
      */
-    public string|array|null $requestBody = null;
+    public $requestBody;
 
     /**
      * The files to upload with the next request, as added using methods Client::addFile() and Client::addData(). Each
@@ -154,8 +156,11 @@ class Client
     public int $statusCode = 0;
 
     /**
-     * The HTTP headers of the last response, with all header names in lowercase by default (setting "lowercase_header"
-     * controls this behavior).
+     * The HTTP headers of the last response, with all header names in lowercase (e.g., $client->headers['content-type']).
+     *
+     * Since Swoole 6.3.0, header names are always converted to lowercase. Before 6.3.0, that was only the default:
+     * setting "lowercase_header" could be set to FALSE to keep header names as the server sent them; that setting no
+     * longer exists.
      *
      * It's NULL before the first response arrives; it's reset back to NULL each time a new request is sent.
      */
@@ -194,6 +199,23 @@ class Client
     public string $body = '';
 
     /**
+     * Timing and size information about the last request, collected only when setting "collect_stats" is enabled
+     * (since Swoole 6.3.0).
+     *
+     * It's NULL when the setting is off. Otherwise, it's reset each time a new request is sent, and then filled as the
+     * request goes on, with keys such as "total_time", "pretransfer_time" (time until the connection was ready, in
+     * seconds), "starttransfer_time" (time until the first byte of the response arrived), "primary_ip" and
+     * "primary_port" (the server's address), "local_ip" and "local_port", "header_size", "request_size", "size_upload",
+     * "upload_content_length", "size_download", "download_content_length" (-1 when the response doesn't say), "http_version",
+     * and, over SSL/TLS, "ssl_verify_result". These keys mirror those returned by PHP function curl_getinfo().
+     *
+     * @see \Swoole\Coroutine\Http\Client::set()
+     * @see https://www.php.net/manual/en/function.curl-getinfo.php
+     * @since 6.3.0
+     */
+    public ?array $stats = null;
+
+    /**
      * Create a coroutine HTTP client.
      *
      * The client doesn't connect to the server until the first request is sent.
@@ -230,8 +252,12 @@ class Client
      *
      * The settings given are merged into property $setting.
      *
+     * Since Swoole 6.3.0, setting "collect_stats" makes the client record timing and size information about each
+     * request in property $stats, and setting "lowercase_header" no longer exists (header names are always converted to
+     * lowercase, see property $headers).
+     *
      * @param array $settings Client settings, e.g., "timeout", "keep_alive", "websocket_mask", "websocket_compression",
-     *                        "http_compression", "body_decompression", "lowercase_header", "write_func" (a callback of
+     *                        "http_compression", "body_decompression", "collect_stats", "write_func" (a callback of
      *                        the form function ($client, string $data) that receives the response body piece by
      *                        piece as it arrives, instead of the body being collected into property $body), and
      *                        socket options. Since Swoole 6.2.4, when "body_decompression" is on and the server
@@ -331,12 +357,36 @@ class Client
      *
      * A request carrying a body is sent using method "POST", unless another method has been set explicitly.
      *
-     * @param string|array $data The request body. An array is sent as an urlencoded form (or as a multipart/form-data
-     *                           form when files have been added).
-     * @return bool Return TRUE always.
+     * Since Swoole 6.3.0, $data can also be a readable PHP stream resource (e.g., one returned by fopen()): the body is
+     * then read from the stream piece by piece while the request is being sent, instead of being loaded into memory
+     * first, e.g.,
+     * ```php
+     * $client->setData(fopen('/path/to/large-file.bin', 'r'));
+     * $client->post('/upload', null);
+     * ```
+     * A stream body can't be combined with files added through methods addFile() and addData(): a \ValueError is thrown
+     * by whichever of these methods comes second, or when the request is sent.
+     *
+     * The signature of this method changed in Swoole 6.3.0:
+     *   - before: public function setData(string|array $data): bool
+     *   - now:    public function setData(string|array|resource $data, ?int $length = null): bool (no native type for $data)
+     *
+     * @param string|array|resource $data The request body. An array is sent as an urlencoded form (or as a
+     *                                    multipart/form-data form when files have been added). A stream resource is
+     *                                    supported since Swoole 6.3.0, as described above; any other type makes this
+     *                                    method throw a \TypeError.
+     * @param int|null $length How many bytes to read from the stream and send as the body (since Swoole 6.3.0). It can
+     *                         be given only when $data is a stream (a \ValueError is thrown otherwise), and must not be
+     *                         negative. When NULL (the default), everything from the current position of the stream to
+     *                         its end is sent; that works only for a seekable regular file, so for other streams (e.g.,
+     *                         a pipe) $length must be given.
+     * @return bool Return TRUE on success; return FALSE when a resource given isn't a PHP stream.
+     * @throws \TypeError When $data is neither a string, an array, nor a resource.
+     * @throws \ValueError When $length is negative or given for data that isn't a stream, when the stream given isn't
+     *                     readable, or when files have already been added through methods addFile() and addData().
      * @see \Swoole\Coroutine\Http\Client::$requestBody
      */
-    public function setData(string|array $data): bool
+    public function setData($data, ?int $length = null): bool
     {
     }
 

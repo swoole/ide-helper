@@ -123,15 +123,30 @@ final class Thread
      * Since Swoole 6.2.4, calling the constructor a second time on the same object throws an \Error, since that would
      * replace the thread the object already manages.
      *
-     * @param string $script_file Path to the PHP script file that will be executed in the thread.
-     * @param mixed ...$args List of arguments to pass to the PHP script file.
-     *                       Inside the thread created, these arguments can be accessed via method Thread::getArguments().
-     * @throws Exception When $script_file is an empty string, or when the operating system fails to create the new
-     *                   thread.
+     * Since Swoole 6.3.0, the thread can run a built-in PHP function instead of a PHP script file: when $entry is the
+     * name of a function provided by PHP or by an extension (e.g., "sleep"), or of a public static method of a built-in
+     * class (written as "ClassName::methodName"), the thread calls it with $args as its arguments, e.g.,
+     * ```php
+     * $thread = new Swoole\Thread('usleep', 100000);
+     * ```
+     * Functions and classes defined in PHP code can't be used this way, since a new thread starts with none of them
+     * loaded. Arrays passed to such a function arrive as plain PHP arrays.
+     *
+     * The signature of this method changed in Swoole 6.3.0 (only the name of the first parameter changed):
+     *   - before: public function __construct(string $script_file, mixed ...$args)
+     *   - now:    public function __construct(string $entry, mixed ...$args)
+     *
+     * @param string $entry Path to the PHP script file that will be executed in the thread, or (since Swoole 6.3.0) the
+     *                      name of a built-in function or public static method to call in it, as described above.
+     * @param mixed ...$args List of arguments to pass to the PHP script file (or to the built-in function).
+     *                       Inside a thread running a script, these arguments can be accessed via method
+     *                       Thread::getArguments().
+     * @throws Exception When $entry is an empty string, or when the operating system fails to create the new thread.
      * @throws \Error When the constructor is called more than once on the same object (since Swoole 6.2.4).
      * @see Thread::getArguments()
+     * @see Thread::getResult()
      */
-    public function __construct(string $script_file, mixed ...$args)
+    public function __construct(string $entry, mixed ...$args)
     {
     }
 
@@ -175,6 +190,25 @@ final class Thread
      *             of the thread's PHP script once the thread has finished.
      */
     public function getExitStatus(): int
+    {
+    }
+
+    /**
+     * Get the value returned by the thread once it has finished.
+     *
+     * That's the value the thread's PHP script returned with a top-level return statement, or the return value of the
+     * built-in function the thread ran (see the constructor). The value is serialized when the thread finishes and
+     * unserialized here, so it can be of any serializable type.
+     *
+     * This feature requires PHP 8.4 or later; on older PHP versions, this method always returns NULL.
+     *
+     * @return mixed The value returned by the thread, or NULL when it returned nothing (or when the thread ended with
+     *               an uncaught exception or a fatal error).
+     * @throws \Error When the thread hasn't finished yet (or has never been started).
+     * @see Thread::getExitStatus()
+     * @since 6.3.0
+     */
+    public function getResult(): mixed
     {
     }
 

@@ -22,6 +22,8 @@ namespace Swoole\Server;
  * $server->start();
  * ```
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Constant::OPTION_EVENT_OBJECT
  * @see \Swoole\Server::sendMessage()
  */

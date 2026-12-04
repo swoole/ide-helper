@@ -180,18 +180,34 @@ class Socket
     }
 
     /**
-     * Peek at the data currently available on the socket, without removing it from the socket buffer.
+     * Peek at the data available on the socket, without removing it from the socket buffer.
      *
-     * The same data can still be received afterwards with one of the recv*() methods. This method returns immediately
-     * without waiting; use it only when there is a specific reason to inspect data ahead of receiving it.
+     * The same data can still be received afterwards with one of the recv*() methods. Use this method only when there
+     * is a specific reason to inspect data ahead of receiving it.
+     *
+     * Since Swoole 6.3.0, this method works like method recv() when no data is available yet: the calling coroutine
+     * yields until some data arrives or the timeout is exceeded, without blocking the process. To return immediately
+     * instead, pass flag MSG_DONTWAIT in $flags. Before 6.3.0, this method always returned immediately without
+     * waiting, failing when no data was available.
+     *
+     * The signature of this method changed in Swoole 6.3.0:
+     *   - before: public function peek(int $length = 65536): string|false
+     *   - now:    public function peek(int $length = 65536, float $timeout = 0, int $flags = 0): string|false
      *
      * @param int $length The maximum number of bytes to peek at.
-     * @return string|false Returns the data currently available (up to $length bytes; possibly an empty string when
-     *                      the peer has closed the connection) on success; otherwise FALSE, with properties $errCode
-     *                      and $errMsg updated accordingly.
+     * @param float $timeout The maximum time to wait for data (in seconds), since Swoole 6.3.0. If it's 0 (the
+     *                       default), the socket's own receive timeout applies (60 seconds unless changed); a negative
+     *                       value means waiting indefinitely.
+     * @param int $flags Flags passed to the underlying recv(2) system call along with MSG_PEEK, since Swoole 6.3.0,
+     *                   e.g., MSG_DONTWAIT to return immediately when no data is available. Default is 0.
+     * @return string|false Returns the data available (up to $length bytes; possibly an empty string when the peer has
+     *                      closed the connection) on success; otherwise FALSE, with properties $errCode and $errMsg
+     *                      updated accordingly.
+     * @see \Swoole\Coroutine\Socket::recv()
+     * @see https://man7.org/linux/man-pages/man2/recv.2.html
      * @since 4.5.0
      */
-    public function peek(int $length = 65536): string|false
+    public function peek(int $length = 65536, float $timeout = 0, int $flags = 0): string|false
     {
     }
 
@@ -648,9 +664,29 @@ class Socket
      * @param resource $stream A PHP stream resource that wraps a socket.
      * @return Socket|false Returns a new \Swoole\Coroutine\Socket object on success, or FALSE if the given stream
      *                      doesn't wrap a socket or its details can't be retrieved.
+     * @see \Swoole\Coroutine\Socket::export()
      * @since 5.0.0
      */
     public static function import($stream): Socket|false
+    {
+    }
+
+    /**
+     * Create a PHP stream out of a copy of this socket, e.g., to hand the connection over to code that works with PHP
+     * streams.
+     *
+     * The stream gets its own duplicate of the socket's underlying file descriptor (made with the dup(2) system call),
+     * so the socket object and the stream can be closed independently of each other; the connection stays open until
+     * both are closed. This is the counterpart of method import().
+     *
+     * @return resource|false A PHP stream resource wrapping a duplicate of the socket, or FALSE on failure (with a
+     *                        warning raised, and properties $errCode and $errMsg updated when duplicating the socket
+     *                        failed).
+     * @see \Swoole\Coroutine\Socket::import()
+     * @see https://man7.org/linux/man-pages/man2/dup.2.html
+     * @since 6.3.0
+     */
+    public function export()
     {
     }
 }

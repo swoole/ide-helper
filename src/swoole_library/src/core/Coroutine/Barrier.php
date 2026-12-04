@@ -17,26 +17,11 @@ use Swoole\Timer;
 
 class Barrier
 {
-    private int $cid = -1;
-
-    private $timer = -1;
-
-    private static array $cancel_list = [];
+    private ?object $waitState = null;
 
     public function __destruct()
     {
-        if ($this->timer !== -1) {
-            Timer::clear($this->timer);
-            if (isset(self::$cancel_list[$this->cid])) {
-                unset(self::$cancel_list[$this->cid]);
-                return;
-            }
-        }
-        if ($this->cid !== -1 && $this->cid !== Coroutine::getCid()) {
-            Coroutine::resume($this->cid);
-        } else {
-            self::$cancel_list[$this->cid] = true;
-        }
+        $this->waitState?->release();
     }
 
     public static function make(): self
@@ -49,22 +34,62 @@ class Barrier
      */
     public static function wait(Barrier &$barrier, float $timeout = -1): void
     {
-        if ($barrier->cid !== -1) {
+        if ($barrier->waitState !== null) {
             throw new Exception('The barrier is waiting, cannot wait again.');
         }
-        $cid          = Coroutine::getCid();
-        $barrier->cid = $cid;
-        if ($timeout > 0 && ($timeout_ms = (int) ($timeout * 1000)) > 0) {
-            $barrier->timer = Timer::after($timeout_ms, function () use ($cid) {
-                self::$cancel_list[$cid] = true;
-                Coroutine::resume($cid);
-            });
+        if (!is_finite($timeout)) {
+            throw new \InvalidArgumentException('Barrier timeout must be finite');
         }
-        $barrier = null;
-        if (!isset(self::$cancel_list[$cid])) {
-            Coroutine::yield();
-        } else {
-            unset(self::$cancel_list[$cid]);
+        // Keep the wait state separate: retaining the barrier itself here would prevent its destruction.
+        $state = $barrier->waitState = new class(Coroutine::getCid()) {
+            public ?int $timer = null;
+
+            private bool $waiting = false;
+
+            private bool $released = false;
+
+            private bool $finished = false;
+
+            public function __construct(private readonly int $cid)
+            {
+            }
+
+            public function release(): void
+            {
+                if ($this->finished) {
+                    return;
+                }
+                $this->released = true;
+                if ($this->waiting) {
+                    Coroutine::resume($this->cid);
+                }
+            }
+
+            public function wait(): void
+            {
+                if (!$this->released) {
+                    $this->waiting = true;
+                    Coroutine::yield();
+                }
+            }
+
+            public function finish(): void
+            {
+                $this->finished = true;
+                $this->waiting  = false;
+                if ($this->timer !== null && Timer::exists($this->timer)) {
+                    Timer::clear($this->timer);
+                }
+            }
+        };
+        try {
+            if ($timeout > 0) {
+                $state->timer = Timer::after(max(1, (int) ceil($timeout * 1000)), $state->release(...));
+            }
+            $barrier = null;
+            $state->wait();
+        } finally {
+            $state->finish();
         }
     }
 }

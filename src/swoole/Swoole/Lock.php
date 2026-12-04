@@ -40,6 +40,8 @@ namespace Swoole;
  * lock_read(), and trylock_read() were removed in that release; see method \Swoole\Lock::lock() for how to express what
  * each of them used to do.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Thread\Lock Use this instead when PHP is compiled with Zend Thread Safety (ZTS) enabled.
  * @see \Swoole\Coroutine\Lock Use this instead when using locks across coroutines.
  * @see https://github.com/deminy/swoole-by-examples/blob/master/examples/csp/deadlocks/swoole-lock.php

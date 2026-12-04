@@ -70,6 +70,19 @@ class Response
     public ?array $cookies = null;
 
     /**
+     * Trailer fields of the response: header fields the server sent after the response body, in a trailing HEADERS
+     * frame (e.g., the "grpc-status" field of a gRPC response), as an array of field names (lowercase) mapping to
+     * values. NULL when the response carries no trailer fields.
+     *
+     * Trailer fields are also added to property $headers, as before Swoole 6.3.0; this property lists them on their
+     * own.
+     *
+     * @see \Swoole\Http2\Response::$headers
+     * @since 6.3.0
+     */
+    public ?array $trailers = null;
+
+    /**
      * Response body. NULL when the response carries no body data (e.g., an individual piece of a streamed response
      * that only carries headers or trailers).
      */

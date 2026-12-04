@@ -14,6 +14,8 @@ namespace Swoole\Connection;
  * Only established connections are iterated over. Connections that are not active yet, that have been closed, or whose
  * SSL handshake hasn't been completed yet, are skipped.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Server::$connections
  * @see \Swoole\Server\Port::$connections
  * @not-serializable Objects of this class cannot be serialized.

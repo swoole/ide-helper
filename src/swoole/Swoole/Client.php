@@ -13,6 +13,8 @@ namespace Swoole;
  * persistent connections: when the socket type includes the SWOOLE_KEEP flag, the underlying connection is kept
  * open and reused across multiple objects (and even multiple requests) within the same process.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  * @see \Swoole\Coroutine\Client
  */

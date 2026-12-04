@@ -13,6 +13,7 @@ namespace Swoole\Server;
 
 use Swoole\Constant;
 use Swoole\Coroutine;
+use Swoole\NameResolver\ServiceRegistration;
 use Swoole\Server;
 use Swoole\Timer;
 
@@ -45,6 +46,7 @@ class Helper
         Constant::OPTION_HTTP2_MAX_FRAME_SIZE         => true,
         Constant::OPTION_HTTP2_MAX_HEADER_LIST_SIZE   => true,
         Constant::OPTION_HTTP2_MAX_HEADERS            => true,
+        Constant::OPTION_HTTP2_CANCEL_ON_STREAM_RESET => true,
     ];
 
     public const SERVER_OPTIONS = [
@@ -204,6 +206,12 @@ class Helper
     ];
 
     public const HELPER_OPTIONS = [
+        'service_name'                        => true,
+        'service_resolver'                    => true,
+        'service_address'                     => true,
+        'service_port'                        => true,
+        'service_options'                     => true,
+        'service_heartbeat_interval'          => true,
         Constant::OPTION_STATS_FILE           => true,
         Constant::OPTION_STATS_TIMER_INTERVAL => true,
         Constant::OPTION_ADMIN_SERVER         => true,
@@ -215,8 +223,9 @@ class Helper
             + self::AIO_OPTIONS + self::COROUTINE_OPTIONS + self::HELPER_OPTIONS;
 
         foreach ($input_options as $k => $v) {
-            if (!array_key_exists(strtolower($k), $const_options)) {
-                // TODO throw exception
+            if (!array_key_exists(strtolower((string) $k), $const_options)) {
+                // A warning on purpose, not an exception: the option tables lag behind the extension, and an
+                // option they do not know yet must not stop the server from starting.
                 trigger_error("unsupported option [{$k}]", E_USER_WARNING);
                 debug_print_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
             }
@@ -232,6 +241,7 @@ class Helper
 
     public static function onBeforeShutdown(Server $server): void
     {
+        ServiceRegistration::stopServer($server, $server->mode !== SWOOLE_BASE);
         if (isset($server->admin_server)) {
             $server->admin_server->shutdown();
             $server->admin_server = null;
@@ -240,7 +250,10 @@ class Helper
 
     public static function onWorkerStart(Server $server, int $workerId): void
     {
-        if (!empty($server->setting[Constant::OPTION_STATS_FILE]) and $workerId == 0) {
+        if ($server->mode === SWOOLE_BASE && $workerId === 0) {
+            ServiceRegistration::startServer($server);
+        }
+        if (!empty($server->setting[Constant::OPTION_STATS_FILE]) && $workerId == 0) {
             $interval_ms = empty($server->setting[Constant::OPTION_STATS_TIMER_INTERVAL]) ? self::STATS_TIMER_INTERVAL_TIME : intval($server->setting[Constant::OPTION_STATS_TIMER_INTERVAL]);
 
             $server->stats_timer = Timer::tick($interval_ms, function () use ($server) {
@@ -257,13 +270,18 @@ class Helper
                     }
                     $out = implode("\n", $lines);
                 }
-                file_put_contents($server->setting[Constant::OPTION_STATS_FILE], $out);
+                if (@file_put_contents($server->setting[Constant::OPTION_STATS_FILE], $out) !== strlen($out)) {
+                    swoole_error_log(SWOOLE_LOG_WARNING, 'Failed to write server stats file: ' . $server->setting[Constant::OPTION_STATS_FILE]);
+                }
             });
         }
     }
 
     public static function onWorkerExit(Server $server, int $workerId): void
     {
+        if ($server->mode === SWOOLE_BASE && $workerId === 0) {
+            ServiceRegistration::stopServer($server, false);
+        }
         if ($server->stats_timer) {
             Timer::clear($server->stats_timer);
             $server->stats_timer = null;
@@ -272,10 +290,14 @@ class Helper
 
     public static function onWorkerStop(Server $server, int $workerId)
     {
+        if ($server->mode === SWOOLE_BASE && $workerId === 0) {
+            ServiceRegistration::stopServer($server, false);
+        }
     }
 
     public static function onStart(Server $server): void
     {
+        ServiceRegistration::startServer($server);
         if (!empty($server->setting[Constant::OPTION_ADMIN_SERVER])) {
             Coroutine::create(function () use ($server): void {
                 Admin::start($server);
@@ -285,6 +307,7 @@ class Helper
 
     public static function onShutdown(Server $server)
     {
+        ServiceRegistration::shutdownServer($server);
     }
 
     public static function onBeforeReload(Server $server)

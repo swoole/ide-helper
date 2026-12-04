@@ -13,6 +13,8 @@ use Swoole\Coroutine\Socket;
  *
  * Objects of this class can be used in PHP CLI mode only.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  */
 class Process

@@ -17,6 +17,8 @@ use Swoole\Connection\Iterator;
  * All Port objects of a server are accessible through property \Swoole\Server::$ports, where the first element is
  * always the primary port of the server.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Server::$ports
  * @see \Swoole\Server::listen()
  * @not-serializable Objects of this class cannot be serialized, unless PHP is compiled with Zend Thread Safety (ZTS)
@@ -227,12 +229,24 @@ class Port
      * server-level settings should be set through method \Swoole\Server::set() instead. The settings given are merged
      * into property \Swoole\Server\Port::$setting.
      *
+     * Since Swoole 6.3.0, an invalid setting (e.g., an unknown "package_length_type", or an offset that is too large)
+     * makes this method throw a \Swoole\Exception; before 6.3.0, it raised a fatal error (E_ERROR) instead.
+     *
+     * The signature of this method changed in Swoole 6.3.0 (only the return type changed):
+     *   - before: public function set(array $settings): void
+     *   - now:    public function set(array $settings): bool
+     *
      * @param array $settings Settings as key-value pairs. Keys are option names; class \Swoole\Constant contains most of them declared as constants with an "OPTION_" prefix.
+     * @return bool Returns TRUE on success, or FALSE when the settings couldn't be applied (e.g., when called from a
+     *              worker thread of a server running in thread mode, where only option "package_length_func" is
+     *              applied).
+     * @throws \Swoole\Exception When a setting is invalid, or when the port object wasn't created through method
+     *                           \Swoole\Server::listen() (since Swoole 6.3.0).
      * @see \Swoole\Server\Port::$setting
      * @see \Swoole\Server::set()
      * @see \Swoole\Constant
      */
-    public function set(array $settings): void
+    public function set(array $settings): bool
     {
     }
 

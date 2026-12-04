@@ -21,23 +21,49 @@ class Server
 {
     public const DEFAULT_PORT = 9567;
 
-    private HttpServer $server;
+    private const HANDLERS = [
+        '_new', '_clone', '_call_function', '_call_method', '_read_property', '_write_property',
+        '_isset_property', '_unset_property', '_ping', '_destroy', '_destroy_batch', '_to_string',
+        '_iterate', '_offset_get', '_offset_set', '_offset_unset', '_offset_exists',
+    ];
+
+    private readonly HttpServer $server;
 
     private array $objects = [];
+
+    /** @var array<int, \Iterator> */
+    private array $iterators = [];
+
+    /** @var array<int, array{objects: array<int, true>, requests: int, closed: bool}> */
+    private array $connections = [];
+
+    /** @var array<int, int> */
+    private array $objectConnections = [];
 
     private array $allowedClasses = [];
 
     private array $allowedFunctions = [];
 
-    private Long $nextObjectId;
+    private readonly Long $nextObjectId;
 
     private string $apiKey = '';
 
     public function __construct(string $host = '127.0.0.1', int $port = self::DEFAULT_PORT, array $options = [])
     {
+        if (!isset($options['api_key']) || !is_string($options['api_key']) || $options['api_key'] === '') {
+            throw new Exception('Remote object servers require a nonempty api_key');
+        }
+        $this->apiKey = $options['api_key'];
+        unset($options['api_key']);
+        $options += SWOOLE_LIBRARY_REMOTE_OBJECT_CONFIG;
         // By default, thread mode is used, and when viewed with ps, only one process will be displayed.
-        $server_mode = $options['server_mode'] ?? SWOOLE_THREAD;
+        $server_mode = $options['server_mode'] ?? (defined('SWOOLE_THREAD') ? SWOOLE_THREAD : SWOOLE_BASE);
         $socket_type = $options['socket_type'] ?? SWOOLE_SOCK_TCP;
+        if ($server_mode === SWOOLE_PROCESS
+            && ((int) ($options['dispatch_mode'] ?? SWOOLE_DISPATCH_FDMOD) !== SWOOLE_DISPATCH_FDMOD
+                || isset($options['dispatch_func']))) {
+            throw new Exception('Remote objects require dispatch_mode=SWOOLE_DISPATCH_FDMOD without a custom dispatch_func');
+        }
         $server      = new HttpServer($host, $port, $server_mode, $socket_type);
         unset($options['server_mode'], $options['socket_type']);
 
@@ -57,16 +83,12 @@ class Server
             unset($options['allowed_functions']);
         }
 
-        if (isset($options['api_key'])) {
-            $this->apiKey = $options['api_key'];
-            unset($options['api_key']);
-        }
-
         if ($options) {
             $server->set($options);
         }
-        $server->on('request', [$this, 'onRequest']);
-        $server->on('start', [$this, 'onStart']);
+        $server->on('request', $this->onRequest(...));
+        $server->on('close', $this->onClose(...));
+        $server->on('start', $this->onStart(...));
         $this->server       = $server;
         $this->nextObjectId = new Long(1);
     }
@@ -84,14 +106,19 @@ class Server
     public function onRequest(Request $request, Response $response): void
     {
         $ctx = new Context($request, $response);
-        if ($this->apiKey and $this->apiKey !== ($request->header['x-api-key'] ?? '')) {
+        if (!hash_equals($this->apiKey, $request->header['x-api-key'] ?? '')) {
             $response->status(403);
             $ctx->end(['code' => -3, 'msg' => 'invalid api key']);
             return;
         }
+        $fd = $request->fd;
+        if (!isset($this->connections[$fd])) {
+            $this->connections[$fd] = ['objects' => [], 'requests' => 0, 'closed' => false];
+        }
+        $this->connections[$fd]['requests']++;
         try {
             $method = $ctx->getHandler();
-            if (method_exists($this, $method)) {
+            if (in_array($method, self::HANDLERS, true)) {
                 $this->{$method}($ctx);
             } else {
                 $ctx->end(['code' => -1, 'msg' => 'invalid request']);
@@ -100,24 +127,83 @@ class Server
             $ctx->end(['code' => -2, 'exception' => [
                 'message' => $e->getMessage(),
                 'code'    => $e->getCode(),
-                'class'   => get_class($e),
+                'class'   => $e::class,
             ]]);
+        } finally {
+            $this->connections[$fd]['requests']--;
+            if ($this->connections[$fd]['closed'] && $this->connections[$fd]['requests'] === 0) {
+                $this->releaseConnection($fd);
+            }
         }
     }
 
-    private function addObject($object): int
+    public function onClose(HttpServer $server, int|\Swoole\Server\Event $fd, int $reactorId = -1): void
+    {
+        if ($fd instanceof \Swoole\Server\Event) {
+            $fd = $fd->fd;
+        }
+        if (!isset($this->connections[$fd])) {
+            return;
+        }
+        $this->connections[$fd]['closed'] = true;
+        // A suspended request can still create or return objects after the connection closes.
+        if ($this->connections[$fd]['requests'] === 0) {
+            $this->releaseConnection($fd);
+        }
+    }
+
+    private function releaseConnection(int $fd): void
+    {
+        $objects = $this->connections[$fd]['objects'];
+        unset($this->connections[$fd]);
+        $this->releaseObjects(array_keys($objects));
+    }
+
+    private function releaseObjects(array $objects): void
+    {
+        foreach ($objects as $objectId) {
+            try {
+                $this->releaseObject($objectId);
+            } catch (\Throwable $e) {
+                error_log("Failed to release remote object[#{$objectId}]: " . $e->getMessage());
+            }
+        }
+    }
+
+    private function releaseObject(int $objectId): void
+    {
+        if (!isset($this->objectConnections[$objectId])) {
+            return;
+        }
+        $fd = $this->objectConnections[$objectId];
+        // Remove ownership before running user destructors, which can throw or suspend.
+        unset($this->objectConnections[$objectId], $this->connections[$fd]['objects'][$objectId]);
+        try {
+            unset($this->iterators[$objectId]);
+        } finally {
+            unset($this->objects[$objectId]);
+        }
+    }
+
+    /**
+     * @param object|resource $object
+     */
+    private function addObject(Context $ctx, mixed $object): int
     {
         // The spl_object_id/spl_object_hash cannot be used,
         // as the IDs they generate will be reused after the objects are destroyed.
-        $object_id                 = $this->nextObjectId->add();
-        $this->objects[$object_id] = $object;
+        $object_id                                     = $this->nextObjectId->add();
+        $this->objects[$object_id]                     = $object;
+        $fd                                            = $ctx->request->fd;
+        $this->connections[$fd]['objects'][$object_id] = true;
+        $this->objectConnections[$object_id]           = $fd;
         return $object_id;
     }
 
     private function marshal(Context $ctx, mixed $data): mixed
     {
-        if (is_object($data) or is_resource($data)) {
-            $object_id = $this->addObject($data);
+        if (is_object($data) || is_resource($data)) {
+            $object_id = $this->addObject($ctx, $data);
             return RemoteObject::marshal($object_id, $ctx->getCoroutineId(), $ctx->getClientId());
         }
         if (is_array($data)) {
@@ -128,14 +214,32 @@ class Server
         return $data;
     }
 
-    private function unmarshal($data): mixed
+    private function resolveObject(int|string $objectId): mixed
     {
-        if (is_object($data) and $data instanceof RemoteObject) {
-            $object_id = $data->getObjectId();
-            if (!isset($this->objects[$object_id])) {
-                throw new Exception("object[#{$object_id}] not found");
-            }
-            return $this->objects[$object_id];
+        if (!isset($this->objects[$objectId])) {
+            throw new Exception("object[#{$objectId}] not found");
+        }
+        return $this->objects[$objectId];
+    }
+
+    private function decodeValue(Context $ctx, string $name): mixed
+    {
+        return $this->unmarshal($ctx->getDataParam($name));
+    }
+
+    private function decodeArguments(Context $ctx): array
+    {
+        $args = $this->decodeValue($ctx, 'args');
+        if (!is_array($args)) {
+            throw new Exception('args must be an array');
+        }
+        return $args;
+    }
+
+    private function unmarshal(mixed $data): mixed
+    {
+        if ($data instanceof RemoteObject) {
+            return $this->resolveObject($data->getObjectId());
         }
         if (is_array($data)) {
             foreach ($data as $key => $value) {
@@ -152,30 +256,32 @@ class Server
     private function _new(Context $ctx): void
     {
         $class = trim($ctx->getParam('class'), '\ ');
-        if (count($this->allowedClasses) > 0 and !isset($this->allowedClasses[$class])) {
+        if (count($this->allowedClasses) > 0 && !isset($this->allowedClasses[$class])) {
             throw new Exception("class[{$class}] not allowed");
         }
-        $class = '\\' . $class;
-        $args  = $ctx->getDataParam('args');
-        foreach ($args as $key => $value) {
-            $args[$key] = $this->unmarshal($value);
-        }
+        $class     = '\\' . $class;
+        $args      = $this->decodeArguments($ctx);
         $obj       = new $class(...$args);
-        $object_id = $this->addObject($obj);
+        $object_id = $this->addObject($ctx, $obj);
+        $ctx->end(['code' => 0, 'object' => $object_id]);
+    }
+
+    private function _clone(Context $ctx): void
+    {
+        $object    = $this->resolveObject($ctx->getParam('object'));
+        $object    = clone $object;
+        $object_id = $this->addObject($ctx, $object);
         $ctx->end(['code' => 0, 'object' => $object_id]);
     }
 
     private function _call_function(Context $ctx): void
     {
         $fn = trim($ctx->getParam('function'), '\ ');
-        if (count($this->allowedFunctions) > 0 and !isset($this->allowedFunctions[$fn])) {
+        if (count($this->allowedFunctions) > 0 && !isset($this->allowedFunctions[$fn])) {
             throw new Exception("function[{$fn}] not allowed");
         }
-        $args = $ctx->getDataParam('args');
-        foreach ($args as $key => $value) {
-            $args[$key] = $this->unmarshal($value);
-        }
-        $fn = '\\' . $fn;
+        $args = $this->decodeArguments($ctx);
+        $fn   = '\\' . $fn;
         if (!function_exists($fn)) {
             throw new Exception("function[{$fn}] not found");
         }
@@ -188,20 +294,9 @@ class Server
      */
     private function _call_method(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
+        $obj    = $this->resolveObject($ctx->getParam('object'));
         $method = $ctx->getParam('method');
-        $args   = $ctx->getDataParam('args');
-        foreach ($args as $key => $value) {
-            $args[$key] = $this->unmarshal($value);
-        }
-        $obj = $this->objects[$object_id];
-        if (!method_exists($obj, $method)) {
-            $class = get_class($obj);
-            throw new Exception("method[{$class}::{$method}] not found");
-        }
+        $args   = $this->decodeArguments($ctx);
         $result = $obj->{$method}(...$args);
         $ctx->end(['code' => 0, 'result' => $this->marshal($ctx, $result)]);
     }
@@ -211,13 +306,9 @@ class Server
      */
     private function _read_property(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
+        $obj       = $this->resolveObject($ctx->getParam('object'));
         $property  = $ctx->getParam('property');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj    = $this->objects[$object_id];
-        $result = $obj->{$property};
+        $result    = $obj->{$property};
         $ctx->end(['code' => 0, 'property' => $this->marshal($ctx, $result)]);
     }
 
@@ -226,14 +317,10 @@ class Server
      */
     private function _write_property(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        $property  = $ctx->getParam('property');
-        $value     = $ctx->getDataParam('value');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj              = $this->objects[$object_id];
-        $obj->{$property} = $this->unmarshal($value);
+        $obj              = $this->resolveObject($ctx->getParam('object'));
+        $property         = $ctx->getParam('property');
+        $value            = $this->decodeValue($ctx, 'value');
+        $obj->{$property} = $value;
         $ctx->end(['code' => 0]);
     }
 
@@ -242,12 +329,8 @@ class Server
      */
     private function _isset_property(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
+        $obj       = $this->resolveObject($ctx->getParam('object'));
         $property  = $ctx->getParam('property');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj = $this->objects[$object_id];
         $ctx->end(['code' => 0, 'value' => isset($obj->{$property})]);
     }
 
@@ -256,12 +339,8 @@ class Server
      */
     private function _unset_property(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
+        $obj       = $this->resolveObject($ctx->getParam('object'));
         $property  = $ctx->getParam('property');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj = $this->objects[$object_id];
         unset($obj->{$property});
         $ctx->end(['code' => 0]);
     }
@@ -277,21 +356,52 @@ class Server
     private function _destroy(Context $ctx): void
     {
         $object_id = $ctx->getParam('object');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
+        $this->resolveObject($object_id);
+        $this->releaseObject((int) $object_id);
+        $ctx->end(['code' => 0]);
+    }
+
+    private function _destroy_batch(Context $ctx): void
+    {
+        $objects = $ctx->getDataParam('objects');
+        if (!is_array($objects)) {
+            throw new Exception('objects must be an array');
         }
-        unset($this->objects[$object_id]);
+        foreach ($objects as $objectId) {
+            if (!is_int($objectId) || $objectId <= 0) {
+                throw new Exception('object IDs must be positive integers');
+            }
+        }
+        // Already released IDs are harmless; one throwing destructor must not stop the batch.
+        $this->releaseObjects($objects);
         $ctx->end(['code' => 0]);
     }
 
     private function _to_string(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj = $this->objects[$object_id];
+        $obj = $this->resolveObject($ctx->getParam('object'));
         $ctx->end(['code' => 0, 'value' => (string) $obj]);
+    }
+
+    private function _iterate(Context $ctx): void
+    {
+        $object_id = $ctx->getParam('object');
+        $iterator  = $this->resolveObject($object_id);
+        $method    = $ctx->getParam('method');
+        if (!in_array($method, ['rewind', 'valid', 'current', 'key', 'next'], true)) {
+            throw new Exception("invalid iterator method[{$method}]");
+        }
+        if ($iterator instanceof \IteratorAggregate) {
+            // Each traversal gets a fresh iterator; a Generator cannot necessarily be rewound and reused.
+            if ($method === 'rewind' || !isset($this->iterators[$object_id])) {
+                $this->iterators[$object_id] = new \IteratorIterator($iterator);
+            }
+            $iterator = $this->iterators[$object_id];
+        } elseif (!$iterator instanceof \Iterator) {
+            throw new Exception("object[#{$object_id}] is not an iterator");
+        }
+        $result = $iterator->{$method}();
+        $ctx->end(['code' => 0, 'result' => $this->marshal($ctx, $result)]);
     }
 
     // The four offset handlers go through the ArrayAccess implementation of the object. An object without one gets
@@ -299,41 +409,29 @@ class Server
 
     private function _offset_get(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        $offset    = $ctx->getParam('offset');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj    = $this->objects[$object_id];
-        $result = $obj instanceof \ArrayAccess ? $obj[$offset] : $obj->{$offset};
+        $obj       = $this->resolveObject($ctx->getParam('object'));
+        $offset    = $this->decodeValue($ctx, 'offset');
+        $result    = $obj instanceof \ArrayAccess ? $obj[$offset] : $obj->{$offset};
         $ctx->end(['code' => 0, 'value' => $this->marshal($ctx, $result)]);
     }
 
     private function _offset_set(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        $offset    = $ctx->getParam('offset');
-        $value     = $ctx->getDataParam('value');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj = $this->objects[$object_id];
+        $obj       = $this->resolveObject($ctx->getParam('object'));
+        $offset    = $this->decodeValue($ctx, 'offset');
+        $value     = $this->decodeValue($ctx, 'value');
         if ($obj instanceof \ArrayAccess) {
-            $obj[$offset] = $this->unmarshal($value);
+            $obj[$offset] = $value;
         } else {
-            $obj->{$offset} = $this->unmarshal($value);
+            $obj->{$offset} = $value;
         }
         $ctx->end(['code' => 0]);
     }
 
     private function _offset_unset(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        $offset    = $ctx->getParam('offset');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj = $this->objects[$object_id];
+        $obj       = $this->resolveObject($ctx->getParam('object'));
+        $offset    = $this->decodeValue($ctx, 'offset');
         if ($obj instanceof \ArrayAccess) {
             unset($obj[$offset]);
         } else {
@@ -344,13 +442,9 @@ class Server
 
     private function _offset_exists(Context $ctx): void
     {
-        $object_id = $ctx->getParam('object');
-        $offset    = $ctx->getParam('offset');
-        if (!isset($this->objects[$object_id])) {
-            throw new Exception("object[#{$object_id}] not found");
-        }
-        $obj    = $this->objects[$object_id];
-        $result = $obj instanceof \ArrayAccess ? isset($obj[$offset]) : isset($obj->{$offset});
+        $obj       = $this->resolveObject($ctx->getParam('object'));
+        $offset    = $this->decodeValue($ctx, 'offset');
+        $result    = $obj instanceof \ArrayAccess ? isset($obj[$offset]) : isset($obj->{$offset});
         $ctx->end(['code' => 0, 'value' => $this->marshal($ctx, $result)]);
     }
 }

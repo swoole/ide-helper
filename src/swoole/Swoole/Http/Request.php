@@ -42,6 +42,19 @@ class Request
     public ?array $header = null;
 
     /**
+     * The trailer fields of the request: header fields sent by the client after the request body, as an array of field
+     * names (lowercase) mapping to values.
+     *
+     * Only requests received over HTTP/2 can fill this property, when the client ends the request with a trailing
+     * HEADERS frame (e.g., gRPC clients do). It's NULL otherwise. Trailer fields at the end of an HTTP/1.1 chunked
+     * request body are skipped, not stored here (see property $header).
+     *
+     * @see \Swoole\Http\Request::$header
+     * @since 6.3.0
+     */
+    public ?array $trailer = null;
+
+    /**
      * Information about the request and the connection, with all keys in lowercase, e.g., "request_method",
      * "request_uri", "path_info", "query_string", "request_time", "server_protocol", "remote_addr", and "remote_port".
      * It's similar to the superglobal $_SERVER in PHP.

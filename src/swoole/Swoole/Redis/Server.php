@@ -16,6 +16,8 @@ namespace Swoole\Redis;
  * Since Swoole 6.2.7, the server closes the connection when a request breaks the Redis protocol, e.g. when a count or
  * length in it isn't a valid number, or when a string in it is shorter than the length announced for it.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  * @see \Swoole\Redis\Server::setHandler()
  * @see \Swoole\Redis\Server::format()
@@ -114,13 +116,13 @@ class Server extends \Swoole\Server
     /**
      * Get the handler (callback function) registered for a given Redis command through method setHandler().
      *
+     * The callback is returned exactly as it was registered (e.g., a Closure object, a function name, or an array in the
+     * format of [$object, 'method']). Before Swoole 6.3.0, Swoole declared the return type as \Closure (that's what
+     * reflection reported), although the method returned whatever callable was registered, or NULL when there was
+     * none; since 6.3.0, it's declared as ?callable, matching what the method returns.
+     *
      * @param string $command Name of the Redis command (e.g., "GET" or "SET"). Command names are matched
      *                        case-insensitively.
-     *                        The callback is returned exactly as it was registered (e.g., a Closure object, a function name, or an array in the
-     *                        format of [$object, 'method']). Swoole itself declares the return type as \Closure (that's what reflection
-     *                        reports), but the method returns whatever callable was registered, or NULL when there is none, so the stub
-     *                        declares it as ?callable.
-     *
      * @return callable|null Returns the callback function if defined, otherwise NULL.
      * @see \Swoole\Redis\Server::setHandler()
      */

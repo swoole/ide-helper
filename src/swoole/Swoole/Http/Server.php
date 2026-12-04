@@ -42,6 +42,8 @@ namespace Swoole\Http;
  *   - Over HTTP/2, request headers that span several frames (a HEADERS frame followed by CONTINUATION frames) are
  *     accepted; before 6.2.5, CONTINUATION frames weren't supported, so such a request was never dispatched.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Server
  * @see \Swoole\Http\Request
  * @see \Swoole\Http\Response

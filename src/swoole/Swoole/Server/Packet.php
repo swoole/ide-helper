@@ -11,6 +11,8 @@ namespace Swoole\Server;
  * enabled on the server. Otherwise, the same information is passed to the callback as two separate arguments: the
  * received data, and an array holding the rest of the fields below.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Constant::OPTION_EVENT_OBJECT
  */
 class Packet

@@ -17,7 +17,7 @@ class MysqliConfig
 
     protected int $port = 3306;
 
-    protected ?string $unixSocket;
+    protected ?string $unixSocket = null;
 
     protected string $dbname = 'test';
 
@@ -28,6 +28,20 @@ class MysqliConfig
     protected string $password = 'root';
 
     protected array $options = [];
+
+    protected bool $retryOnLostConnection = false;
+
+    public function getRetryOnLostConnection(): bool
+    {
+        return $this->retryOnLostConnection;
+    }
+
+    /** Only enable for work that can safely be repeated after an ambiguous transport failure. */
+    public function withRetryOnLostConnection(bool $retry): self
+    {
+        $this->retryOnLostConnection = $retry;
+        return $this;
+    }
 
     public function getHost(): string
     {
@@ -47,7 +61,7 @@ class MysqliConfig
 
     public function getUnixSocket(): ?string
     {
-        return $this->unixSocket ?? null;
+        return $this->unixSocket;
     }
 
     public function withUnixSocket(?string $unixSocket): self

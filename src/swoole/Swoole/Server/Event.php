@@ -15,6 +15,8 @@ namespace Swoole\Server;
  *   3. onClose event. The same object is also passed to the onDisconnect callback, which takes the place of the
  *      onClose callback when a connection on a WebSocket port is closed before the WebSocket handshake is completed.
  *
+ * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ *
  * @see \Swoole\Constant::OPTION_EVENT_OBJECT
  */
 class Event

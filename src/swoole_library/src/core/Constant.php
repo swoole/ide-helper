@@ -165,6 +165,9 @@ class Constant
 
     public const OPTION_HTTP2_MAX_HEADER_LIST_SIZE = 'http2_max_header_list_size';
 
+    /**
+     * @since 6.3.0
+     */
     public const OPTION_HTTP2_MAX_HEADERS = 'http2_max_headers';
 
     public const OPTION_AIO_CORE_WORKER_NUM = 'aio_core_worker_num';
@@ -208,7 +211,7 @@ class Constant
     public const OPTION_MAX_THREAD_NUM = 'max_thread_num';
 
     /**
-     * @removed 6.1.0
+     * @deprecated Swoole removed the option in 6.1.0 and ignores it since. The constant will be removed in Swoole 6.4 or later.
      */
     public const OPTION_SOCKET_DONTWAIT = 'socket_dontwait';
 
@@ -318,8 +321,6 @@ class Constant
 
     public const OPTION_DEFER = 'defer';
 
-    public const OPTION_LOWERCASE_HEADER = 'lowercase_header';
-
     public const OPTION_KEEP_ALIVE = 'keep_alive';
 
     public const OPTION_WEBSOCKET_MASK = 'websocket_mask';
@@ -333,6 +334,8 @@ class Constant
     public const OPTION_WRITE_FUNC = 'write_func';
 
     public const OPTION_HTTP_PARSE_COOKIE = 'http_parse_cookie';
+
+    public const OPTION_HTTP2_CANCEL_ON_STREAM_RESET = 'http2_cancel_on_stream_reset';
 
     public const OPTION_HTTP_PARSE_POST = 'http_parse_post';
 
