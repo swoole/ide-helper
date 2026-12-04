@@ -584,9 +584,10 @@ class Client
      *                   marking the frame as the final fragment of a message.
      * @return bool Return TRUE on success; return FALSE when failed, e.g., when the connection has not been upgraded
      *              to the WebSocket protocol, or when sending fails. Since Swoole 6.1.11, a control frame (close, ping,
-     *              or pong) can't be sent with a payload longer than 125 bytes or without flag
-     *              SWOOLE_WEBSOCKET_FLAG_FIN, as the WebSocket protocol requires; such a frame makes the method fail
-     *              with property $errCode set to SWOOLE_ERROR_WEBSOCKET_PACK_FAILED.
+     *              or pong) can't be sent with a payload longer than 125 bytes, as the WebSocket protocol requires;
+     *              such a frame makes the method fail with property $errCode set to
+     *              SWOOLE_ERROR_WEBSOCKET_PACK_FAILED. A control frame is always sent marked final, whatever $flags
+     *              says.
      * @see \Swoole\Coroutine\Http\Client::upgrade()
      * @see \Swoole\WebSocket\Frame
      */

@@ -592,8 +592,8 @@ class Response
      *                   marking the frame as the final fragment of a message.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., when the frame can't be encoded, with function
      *              swoole_last_error() reporting SWOOLE_ERROR_WEBSOCKET_PACK_FAILED; since Swoole 6.1.11, that includes
-     *              a control frame — close, ping, or pong — with a payload longer than 125 bytes or without flag
-     *              SWOOLE_WEBSOCKET_FLAG_FIN, as the WebSocket protocol requires).
+     *              a control frame — close, ping, or pong — with a payload longer than 125 bytes, as the WebSocket
+     *              protocol requires). A control frame is always sent marked final, whatever $flags says.
      * @see \Swoole\Http\Response::upgrade()
      * @see \Swoole\WebSocket\Frame
      * @since 4.4.0

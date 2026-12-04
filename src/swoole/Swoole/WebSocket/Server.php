@@ -47,9 +47,10 @@ class Server extends \Swoole\Http\Server
      *                   sending a message split into several frames.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., the session doesn't exist, the connection is
      *              not an established WebSocket connection, or the server is not running). Since Swoole 6.1.11, a
-     *              control frame (close, ping, or pong) can't be sent with a payload longer than 125 bytes or without
-     *              flag SWOOLE_WEBSOCKET_FLAG_FIN, as the WebSocket protocol requires; such a frame makes the method
-     *              fail with function swoole_last_error() reporting SWOOLE_ERROR_WEBSOCKET_PACK_FAILED.
+     *              control frame (close, ping, or pong) can't be sent with a payload longer than 125 bytes, as the
+     *              WebSocket protocol requires; such a frame makes the method fail with function swoole_last_error()
+     *              reporting SWOOLE_ERROR_WEBSOCKET_PACK_FAILED. A control frame is always sent marked final, whatever
+     *              $flags says.
      * @see \Swoole\WebSocket\Server::disconnect()
      * @see \Swoole\WebSocket\Server::ping()
      * @see SWOOLE_WEBSOCKET_OPCODE_TEXT
@@ -131,8 +132,9 @@ class Server extends \Swoole\Http\Server
      * @param int $flags Frame flags, as a bitmask of the SWOOLE_WEBSOCKET_FLAG_* constants.
      * @return string The encoded frame. An empty string comes back when the frame can't be encoded, with a warning
      *                raised, e.g., when the opcode given is out of range or (since Swoole 6.1.11) when a control frame
-     *                — close, ping, or pong — has a payload longer than 125 bytes or lacks flag
-     *                SWOOLE_WEBSOCKET_FLAG_FIN, as the WebSocket protocol requires.
+     *                — close, ping, or pong — has a payload longer than 125 bytes, as the WebSocket protocol
+     *                requires. A control frame is always encoded marked final (SWOOLE_WEBSOCKET_FLAG_FIN), whatever
+     *                $flags says.
      * @see \Swoole\WebSocket\Server::unpack()
      * @see \Swoole\WebSocket\Frame::pack()
      * @alias This method has an alias of \Swoole\WebSocket\Frame::pack().
