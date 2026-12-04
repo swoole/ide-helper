@@ -15,6 +15,12 @@ namespace Swoole\WebSocket;
  * \Swoole\WebSocket\Frame::unpack() when the decoded data holds a close frame. Besides the properties inherited from
  * \Swoole\WebSocket\Frame, they carry the close status code and an optional human-readable reason.
  *
+ * On a received close frame, the payload is split into properties $code and $reason, and property $data is left
+ * empty. Likewise, when a close frame is sent (e.g., by passing it to method \Swoole\WebSocket\Server::push()), the
+ * status code and reason are taken from properties $code and $reason, and property $data is ignored; this goes for
+ * any \Swoole\WebSocket\Frame object whose opcode is SWOOLE_WEBSOCKET_OPCODE_CLOSE, with status code
+ * SWOOLE_WEBSOCKET_CLOSE_NORMAL used when the object has no $code property.
+ *
  * @see \Swoole\WebSocket\Frame
  * @see \Swoole\WebSocket\Frame::unpack()
  */
@@ -32,6 +38,10 @@ class CloseFrame extends Frame
      * The close status code (e.g., SWOOLE_WEBSOCKET_CLOSE_NORMAL), telling why the connection was closed. The
      * SWOOLE_WEBSOCKET_CLOSE_* constants cover the status codes defined in section 7.4.1 of the WebSocket protocol
      * (RFC 6455).
+     *
+     * When a received close frame carries no status code at all, this property keeps its default value,
+     * SWOOLE_WEBSOCKET_CLOSE_NORMAL (1000), rather than the 1005 ("no status received") the WebSocket protocol uses
+     * for that case.
      *
      * @see https://datatracker.ietf.org/doc/html/rfc6455#section-7.4.1
      */

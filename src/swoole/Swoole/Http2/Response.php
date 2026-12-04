@@ -72,6 +72,9 @@ class Response
     /**
      * Response body. NULL when the response carries no body data (e.g., an individual piece of a streamed response
      * that only carries headers or trailers).
+     *
+     * When the server sends the body gzip-compressed (with a "content-encoding" response header starting with "gzip"),
+     * it's decompressed automatically, as long as Swoole was built with zlib (which the build detects on its own).
      */
     public ?string $data = null;
 }

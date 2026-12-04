@@ -52,9 +52,14 @@ final class Queue implements \Countable
     /**
      * Push a value into the queue.
      *
+     * Threads waiting in method pop() are woken up only when $notify_which asks for it. With the default value of 0,
+     * they keep waiting even though a value is now available; each of them only notices it when its own wait time
+     * runs out (or never, if it waits indefinitely), unless a later push() call notifies it.
+     *
      * @param mixed $value The value to push into the queue.
      * @param int $notify_which How to unblock threads that are waiting on the queue. Either Queue::NOTIFY_ONE,
-     *                          Queue::NOTIFY_ALL, or 0 (not to notify anyone).
+     *                          Queue::NOTIFY_ALL, or 0 (not to notify anyone). Any other positive value works like
+     *                          Queue::NOTIFY_ONE, and any negative value like 0.
      */
     public function push(mixed $value, int $notify_which = 0): void
     {
@@ -68,8 +73,8 @@ final class Queue implements \Countable
      *                    NULL returned when the queue is empty. A negative value makes it wait indefinitely, until a
      *                    value is pushed into the queue.
      * @return mixed The value removed from the queue, or NULL when the queue is empty and no value became available
-     *               in time. NULL can also come back right after a notification, when another thread grabbed the
-     *               value first.
+     *               in time. Before Swoole 6.1.0, NULL could also come back right after a notification, when another
+     *               thread grabbed the value first; since Swoole 6.1.0, a woken-up thread keeps waiting in that case.
      */
     public function pop(float $wait = 0): mixed
     {

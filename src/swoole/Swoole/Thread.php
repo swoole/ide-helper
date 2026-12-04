@@ -13,6 +13,10 @@ namespace Swoole;
  * shared between threads through the thread-safe containers \Swoole\Thread\Map, \Swoole\Thread\ArrayList, and
  * \Swoole\Thread\Queue. Use method join() to wait for a thread to finish.
  *
+ * The main thread must not finish while other threads are still running: when its PHP script ends with threads still
+ * active, Swoole prints a warning ("... active threads are running, cannot exit safely.") and terminates the whole
+ * process with exit status 200. Join every thread (or make sure they have all finished) before the script ends.
+ *
  * This class is available only when PHP is compiled with Zend Thread Safety (ZTS) enabled and Swoole is installed with
  * the "--enable-swoole-thread" configuration option.
  *
@@ -148,7 +152,9 @@ final class Thread
     /**
      * Blocks the main thread (the calling thread) until this thread finishes its execution.
      *
-     * @return bool TRUE on success, or FALSE on failure.
+     * @return bool TRUE once the thread has finished, or FALSE right away when the thread isn't joinable, i.e., when
+     *              it has already been joined or detached.
+     * @see \Swoole\Thread::joinable()
      * @see https://en.cppreference.com/w/cpp/thread/thread/join
      */
     public function join(): bool
@@ -250,6 +256,8 @@ final class Thread
 
     /**
      * Set the name of the current thread (the thread the call is made from).
+     *
+     * On Linux, a thread name can be at most 15 bytes long; a longer name makes the method fail.
      *
      * @param string $name The new name of the thread.
      * @return bool TRUE on success, or FALSE on failure.
