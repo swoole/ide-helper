@@ -117,11 +117,18 @@ it by wholesale replacement, not by diffing/editing individual files:
 1. Remove the existing `src/swoole_library` folder in this project entirely.
 2. Fetch the matching `vTARGET_VERSION` tag from `https://github.com/swoole/library` (shallow clone that single tag,
    the same way Step 1 fetches swoole-src tags — a plain `WebFetch` of the raw file also works if you only need
-   `__init__.php` itself: `https://raw.githubusercontent.com/swoole/library/vTARGET_VERSION/src/__init__.php`).
-   Read `src/__init__.php` from that tag and find the list of files to be copied. Treat that file as a PHP script:
-   it returns an array, and the list of files to copy is in field `files` of that array (paths relative to the
-   library's `src/` folder). Don't reuse a `files` list remembered from a previous version — the list changes
-   between releases, which is exactly why it must be read fresh from the target tag's own `__init__.php` every time.
+   the manifest itself, e.g. `https://raw.githubusercontent.com/swoole/library/vTARGET_VERSION/src/<manifest>`).
+   Read the library's manifest from that tag and find the list of files to be copied. Which file that is depends on
+   the target version:
+   - Swoole 6.3.0 and later: `src/embedded_manifest.php`.
+   - Swoole 6.2.x and earlier: `src/__init__.php` (the name before swoole/library renamed it in v6.3.0).
+   Go by the target version, and if the expected file is missing from the tag, stop and report it rather than
+   falling back to the other name. Treat the manifest as a PHP script: it returns an array, and the list of files to
+   copy is in field `files` of that array (paths relative to the library's `src/` folder). `embedded_manifest.php`
+   also has an `ignore` field listing Composer-only modules (e.g. `core/FastCGI`) that are not compiled into the
+   extension: don't copy those, since only the `files` list is embedded in Swoole. Don't reuse a `files` list
+   remembered from a previous version — the list changes between releases, which is exactly why it must be read
+   fresh from the target tag's own manifest every time.
 3. Copy the listed files into `src/swoole_library/src/` in this project, preserving their relative paths (e.g. the
    library's `src/core/StringObject.php` lands at `src/swoole_library/src/core/StringObject.php` here). Copy ONLY
    the files in the `files` list — nothing else.
@@ -328,7 +335,8 @@ irreversible, public change out of what is supposed to be a reviewable local com
 
 Summarize: the current → target version bump, which files you touched and why (tie each back to a specific swoole-src
 change), the version constants you bumped, confirmation that `src/swoole_library/` was replaced from the matching
-`swoole/library` release (with the file list taken from that release's own `src/__init__.php` manifest), what changed
+`swoole/library` release (with the file list taken from that release's own manifest, `src/embedded_manifest.php` for
+Swoole 6.3.0 and later or `src/__init__.php` before that), what changed
 in `README.md` — version examples, the ini directive table, the build-option list — or that each was verified against
 the target tag and needed no change, confirmation that the style/syntax checks passed, and the branch/commit you left
 the work on. Flag anything you couldn't fully verify rather than guessing.
