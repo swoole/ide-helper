@@ -322,12 +322,17 @@ class Client
      * "--enable-openssl" included; since Swoole 6.2.0, OpenSSL support is always built in, so this method is always
      * available.
      *
+     * Since Swoole 6.3.0, an invalid SSL setting passed to method set() (e.g., an "ssl_cert_file" that doesn't exist,
+     * or an "ssl_key_file" given without an "ssl_cert_file") makes this method throw a \Swoole\Exception; before
+     * 6.3.0, it raised a fatal error (E_ERROR) instead.
+     *
      * @param callable|null $onSslReady Callback function to be executed when SSL handshake is successful. The
      *                                  parameter exists since Swoole 6.0.0 for signature compatibility with child
      *                                  class \Swoole\Async\Client only; passing any value to it here (even NULL)
      *                                  makes this method throw a \Swoole\Exception, since synchronous clients don't
      *                                  support the callback.
      * @return bool TRUE if SSL handshake is successful; otherwise FALSE.
+     * @throws \Swoole\Exception When an SSL setting passed to method set() is invalid (since Swoole 6.3.0).
      */
     public function enableSSL(?callable $onSslReady = null): bool
     {

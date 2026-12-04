@@ -126,6 +126,11 @@ class Client extends \Swoole\Client
      * connected, when the "receive" callback is missing, or when a stream (TCP/Unix stream) client is missing any of
      * the "connect", "error", or "close" callbacks. Those callbacks are optional for UDP clients.
      *
+     * Since Swoole 6.3.0, an invalid setting passed to method set() (e.g., an SSL certificate file that doesn't exist,
+     * an empty "package_eof", or a "bind_address" the client can't bind to) makes this method throw a
+     * \Swoole\Exception before the attempt is started; before 6.3.0, it raised a fatal error (E_ERROR) or a warning
+     * instead, as described in method \Swoole\Client::set().
+     *
      * {@inheritDoc}
      * @param string $host Server host name or IP address (or socket path for Unix domain sockets). Host names are
      *                     resolved asynchronously.
@@ -136,8 +141,10 @@ class Client extends \Swoole\Client
      * @return bool TRUE if the connection attempt was started (the outcome is reported later through the callbacks);
      *              FALSE if it couldn't be started at all (see above), or if the underlying connect call failed
      *              immediately (e.g., DNS resolution failed), in which case property $errCode is updated accordingly.
+     * @throws \Swoole\Exception When a setting passed to method set() is invalid (since Swoole 6.3.0).
      * @see \Swoole\Async\Client::on()
      * @see \Swoole\Client::$errCode
+     * @see \Swoole\Client::set()
      */
     public function connect(string $host, int $port = 0, float $timeout = 0.5, int $sock_flag = 0): bool
     {
@@ -204,6 +211,10 @@ class Client extends \Swoole\Client
      * "--enable-openssl" included; since Swoole 6.2.0, OpenSSL support is always built in, so this method is always
      * available.
      *
+     * Since Swoole 6.3.0, an invalid SSL setting passed to method set() (e.g., an "ssl_cert_file" that doesn't exist,
+     * or an "ssl_key_file" given without an "ssl_cert_file") makes this method throw a \Swoole\Exception; before
+     * 6.3.0, it raised a fatal error (E_ERROR) instead.
+     *
      * {@inheritDoc}
      * @param callable|null $onSslReady Callback function to be executed when the SSL handshake is successful. Although
      *                                  the parameter is nullable for signature compatibility with the parent class, it
@@ -211,6 +222,7 @@ class Client extends \Swoole\Client
      *                                  and passing NULL explicitly makes the method fail with a warning raised and
      *                                  FALSE returned.
      * @return bool TRUE if the SSL handshake is started successfully; otherwise FALSE.
+     * @throws \Swoole\Exception When an SSL setting passed to method set() is invalid (since Swoole 6.3.0).
      */
     public function enableSSL(?callable $onSslReady = null): bool
     {

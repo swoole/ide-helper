@@ -518,7 +518,11 @@ class Server
      * default).
      *
      * @param array $settings Settings as key-value pairs. Keys are option names; class \Swoole\Constant contains most of them declared as constants with an "OPTION_" prefix.
-     * @return bool Returns true on success. Returns false (in the SWOOLE_THREAD mode) when called in a thread not related to the server.
+     * @return bool Returns true on success. Returns false (in the SWOOLE_THREAD mode) when called in a thread not
+     *              related to the server, e.g., from a worker thread running the script, with function
+     *              swoole_last_error() returning SWOOLE_ERROR_SERVER_UNRELATED_THREAD. Since Swoole 6.3.0, option
+     *              "package_length_func" given in such a call from a worker thread is still registered for the primary
+     *              port, since each worker thread needs its own copy of that callback.
      * @throws \Swoole\Exception When a setting is invalid, or when the server has already been started (since Swoole 6.3.0).
      * @see \Swoole\Server::$setting
      * @see \Swoole\Server\Port::set()
@@ -539,6 +543,11 @@ class Server
      * - Since Swoole 6.3.0, if the server can't be set up or fails to start (e.g., a required callback such as
      *   "Receive" or "Request" is missing, or the settings of a port can't be applied), a \Swoole\Exception is thrown.
      *   Before 6.3.0, a fatal error (E_ERROR) was raised instead.
+     * - In the SWOOLE_THREAD mode, each worker thread runs the script again, and its call of this method starts the
+     *   thread's work instead of a new server. Since Swoole 6.3.0, that call throws a \Swoole\Exception when a port
+     *   uses option "package_length_func" but the worker thread's run of the script didn't set the option (through
+     *   method \Swoole\Server::set() or \Swoole\Server\Port::set()), since each worker thread needs its own copy of
+     *   that callback.
      *
      * @return bool Returns true when the server is shut down. Returns false, with a warning raised, if the server has
      *              already been started or shut down, or if an event loop has already been created in the current
