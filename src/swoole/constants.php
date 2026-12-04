@@ -872,6 +872,12 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  * string, or an array mapping hash algorithm names to fingerprints), opening the connection or enabling encryption
  * fails, with a "peer_fingerprint match failure" warning. Before, the option was ignored.
  *
+ * Unlike PHP's own SSL streams, hooked encrypted client streams (the same ones as above) don't verify the server
+ * certificate by default: it's checked only when SSL context option "verify_peer" is set to TRUE (option
+ * "allow_self_signed" is honored then). Option "verify_peer_name" is ignored, and the host name the certificate is
+ * issued for is checked (with "verify_peer" TRUE) only against the name given in option "peer_name", never against
+ * the host connected to. To verify a server, set "verify_peer" to TRUE and "peer_name" to its host name.
+ *
  * @see https://www.php.net/manual/en/context.ssl.php PHP manual: SSL context options
  */
 define('SWOOLE_HOOK_TCP', 2); // 2^1
