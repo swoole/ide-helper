@@ -151,6 +151,10 @@ class Client
      * connected) makes this method throw a \Swoole\Exception, and the settings given aren't merged into property
      * $setting. Before 6.3.0, such a setting was reported with a warning at most, and the settings were merged anyway.
      *
+     * Since Swoole 6.3.1, option "http2_max_buffered_response_bytes" limits how many bytes of responses the client
+     * holds in memory while a request body is waiting for the server to accept more data (see method send()). It
+     * defaults to 64 MiB, and a value that isn't positive makes this method throw a \Swoole\Exception.
+     *
      * @param array $settings Client settings.
      * @return bool Always TRUE (since Swoole 6.3.0, an invalid setting throws instead, as described above).
      * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
@@ -208,10 +212,25 @@ class Client
      * method recv() (or read()) to receive the response. Multiple requests can be sent before receiving any
      * response; each request gets its own stream ID.
      *
+     * Since Swoole 6.3.1, the request body is sent only as fast as the server allows: HTTP/2 lets each side limit how
+     * much body data it accepts before granting more (this is called flow control), and the client now waits, without
+     * blocking other coroutines, until the server grants more room. Before 6.3.1, the client ignored that limit and
+     * sent the whole body at once. While waiting, the client keeps receiving responses to other requests and holds
+     * them for later calls to method recv(). When those held responses exceed option
+     * "http2_max_buffered_response_bytes" (64 MiB by default; see method set()) or number more than 128, the
+     * connection is closed, FALSE is returned, and property $errCode is set to SOCKET_ENOBUFS; complete responses
+     * already held can still be received with method recv().
+     *
      * @param Request $request The request to send.
      * @return int|false ID of the HTTP/2 stream created for the request (an odd number, increasing with every
-     *                   request), or FALSE on failure (e.g., when the client is not connected), with properties
-     *                   $errCode and $errMsg updated accordingly.
+     *                   request), or FALSE on failure, with properties $errCode and $errMsg updated accordingly, e.g.:
+     *                   - The client is not connected.
+     *                   - Since Swoole 6.3.1, as many streams are open as the server allows at the same time (see
+     *                   SETTINGS_MAX_CONCURRENT_STREAMS in the HTTP/2 protocol). Property $errCode is set to
+     *                   SWOOLE_ERROR_HTTP2_TOO_MANY_STREAMS in this case. Wait for a response with method recv()
+     *                   before sending another request.
+     *                   - Since Swoole 6.3.1, the server has sent a GOAWAY frame without an error, announcing that it
+     *                   won't accept new requests on this connection (see method recv()).
      * @throws Client\Exception Since Swoole 6.3.0, when a cookie of the request has a "name=value" pair longer than
      *                          4096 bytes, or when the compressed headers of the request are larger than the
      *                          biggest frame the server accepts (16384 bytes, unless the server advertises a larger
@@ -232,6 +251,12 @@ class Client
      * server advertises a larger limit in its SETTINGS frame) is split into several DATA frames; before 6.2.5, it was
      * sent as one oversized frame, which a server may reject as a protocol error.
      *
+     * Since Swoole 6.3.1, the data is sent only as fast as the server allows, the same way as a request body sent
+     * through method send() (see that method for details). If the server terminates the stream with an RST_STREAM
+     * frame meanwhile, FALSE is returned with property $errCode set to SWOOLE_ERROR_HTTP2_STREAM_NOT_FOUND, and if
+     * another coroutine is still writing to the same stream, FALSE is returned with property $errCode set to
+     * SOCKET_EBUSY.
+     *
      * @param int $stream_id ID of the stream to write to, as returned by method send().
      * @param mixed $data The data to write: either a string (sent as is) or an array of form fields (sent
      *                    URL-encoded).
@@ -247,10 +272,21 @@ class Client
     /**
      * Receive a response from the server.
      *
-     * Frames that don't complete a response (SETTINGS, PING, WINDOW_UPDATE, PUSH_PROMISE, RST_STREAM, and frames
-     * belonging to an unknown or already closed stream) are handled internally and don't make this method return; the
-     * method keeps waiting for the next frame instead. Note that this covers streams the server terminates: when an
-     * RST_STREAM frame arrives, the affected stream is discarded quietly and no response is handed back for it.
+     * Frames that don't complete a response (SETTINGS, PING, WINDOW_UPDATE, PUSH_PROMISE, and frames belonging to an
+     * unknown or already closed stream) are handled internally and don't make this method return; the method keeps
+     * waiting for the next frame instead.
+     *
+     * Since Swoole 6.3.1, when the server terminates a stream with an RST_STREAM frame before its response is complete,
+     * a Response object is returned for that stream, with property $statusCode set to
+     * SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET and property $errCode set to the HTTP/2 error code the server sent (one
+     * of the SWOOLE_HTTP2_ERROR_* constants). Before 6.3.1, such a stream was discarded quietly and no response was
+     * handed back for it.
+     *
+     * Since Swoole 6.3.1, a GOAWAY frame without an error (SWOOLE_HTTP2_ERROR_NO_ERROR) lets the requests the server
+     * still processes finish first: a Response object like the one described above, with property $errCode set to
+     * SWOOLE_HTTP2_ERROR_REFUSED_STREAM, is returned for each request the server won't process, new requests are
+     * refused, and the connection is closed once the remaining responses are complete, or when the read timeout
+     * (60 seconds at most) runs out first. Before 6.3.1, every GOAWAY frame closed the connection at once.
      *
      * @param float $timeout The maximum time to wait for a response (in seconds).
      *                       - > 0: The timeout value in seconds.
@@ -262,8 +298,10 @@ class Client
      *                        set to SWOOLE_ERROR_CLIENT_NO_CONNECTION in this case.
      *                        - No complete frame is received within the given timeout, or reading from the socket fails
      *                        (e.g., because the server closed the connection).
-     *                        - A GOAWAY frame is received. The connection gets closed, and properties $errCode, $errMsg
-     *                        and $serverLastStreamId are updated based on the content of the frame. Since Swoole 6.2.6,
+     *                        - A GOAWAY frame is received (since Swoole 6.3.1, only a GOAWAY frame with an error, or
+     *                        the end of the wait described above after one without an error). The connection gets
+     *                        closed, and properties $errCode, $errMsg and $serverLastStreamId are updated based on the
+     *                        content of the frame. Since Swoole 6.2.6,
      *                        a GOAWAY frame too short to be valid closes the connection too, with property $errCode set
      *                        to SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR and $serverLastStreamId left unchanged.
      *                        - Since Swoole 6.2.7, a PING frame whose payload isn't exactly 8 bytes long, as the

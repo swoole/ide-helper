@@ -387,20 +387,26 @@ class Table implements \Iterator, \Countable
     /**
      * Count the number of rows in the table.
      *
-     * Although not part of the declared signature, the underlying implementation also accepts an optional mode
-     * argument (e.g., $table->count(COUNT_RECURSIVE)): when constant COUNT_NORMAL (0, the default) is passed, the
-     * number of rows is returned; any other value (e.g., constant COUNT_RECURSIVE) makes the method return the
-     * number of rows multiplied by the number of columns, mimicking how PHP function \count() treats
-     * two-dimensional arrays. Note that PHP function \count() always calls this method without arguments, i.e.,
-     * \count($table, COUNT_RECURSIVE) still returns the number of rows only.
+     * When constant COUNT_NORMAL (0, the default) is passed as the mode, the number of rows is returned; any other
+     * value (e.g., constant COUNT_RECURSIVE) makes the method return the number of rows multiplied by the number of
+     * columns, mimicking how PHP function \count() treats two-dimensional arrays. Note that PHP function \count()
+     * always calls this method without arguments, i.e., \count($table, COUNT_RECURSIVE) still returns the number of
+     * rows only.
      *
+     * The signature of this method changed in Swoole 6.3.1. The method accepted the optional mode argument before
+     * 6.3.1 as well, but didn't declare it (so it couldn't be passed as a named argument):
+     *   - before: public function count(): int
+     *   - now:    public function count(int $mode = 0): int
+     *
+     * @param int $mode Either constant COUNT_NORMAL (0, the default) or any other value, such as constant
+     *                  COUNT_RECURSIVE; see above.
      * @return int Number of rows currently stored in the table. If the table hasn't been created yet or has been
      *             destroyed, 0 is returned.
      * @see \Countable::count()
      * @see https://www.php.net/manual/en/countable.count.php
      * {@inheritDoc}
      */
-    public function count(): int
+    public function count(int $mode = 0): int
     {
     }
 
@@ -506,22 +512,26 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::decr().
      *
-     * The signature of this method changed in Swoole 6.3.0 (only the return type declared by Swoole changed; FALSE was
-     * returned on failure before 6.3.0 all the same):
-     *   - before: public function incr(string $key, string $column, int|float $incrby = 1): int|float
-     *   - now:    public function incr(string $key, string $column, int|float $incrby = 1): int|float|false
+     * The signature of this method changed twice; neither change affects what the method accepts or returns at runtime:
+     *   - before 6.3.0: public function incr(string $key, string $column, int|float $incrby = 1): int|float
+     *   - 6.3.0:        public function incr(string $key, string $column, int|float $incrby = 1): int|float|false
+     *   - since 6.3.1:  public function incr(string $key, string $column, mixed $incrby = 1): int|float|false
+     * Swoole 6.3.0 added FALSE to the declared return type (FALSE was already returned on failure), and Swoole 6.3.1
+     * declared $incrby as mixed, since the method has always converted any value passed to it (e.g., numeric string
+     * "2").
      *
      * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string $column Column name. The column must exist and must be of type Table::TYPE_INT or
      *                       Table::TYPE_FLOAT; otherwise, a warning ("column[...] does not exist" or "can't execute
      *                       'incr' on a string type column") is triggered, no column value is incremented, and FALSE
      *                       is returned.
-     * @param int|float $incrby The value to increment by. It's cast to an integer for columns of type Table::TYPE_INT,
-     *                          and to a float for columns of type Table::TYPE_FLOAT.
+     * @param mixed $incrby The value to increment by, normally an integer or a float. It's converted to an integer for
+     *                      columns of type Table::TYPE_INT, and to a float for columns of type Table::TYPE_FLOAT, the
+     *                      same way as (int) and (float) casts do; e.g., numeric string "2" is accepted as 2.
      * @return int|float|false The new value of the column, or FALSE on failure.
      * @see \Swoole\Table::decr()
      */
-    public function incr(string $key, string $column, int|float $incrby = 1): int|float|false
+    public function incr(string $key, string $column, mixed $incrby = 1): int|float|false
     {
     }
 
@@ -542,22 +552,26 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::incr().
      *
-     * The signature of this method changed in Swoole 6.3.0 (only the return type declared by Swoole changed; FALSE was
-     * returned on failure before 6.3.0 all the same):
-     *   - before: public function decr(string $key, string $column, int|float $incrby = 1): int|float
-     *   - now:    public function decr(string $key, string $column, int|float $incrby = 1): int|float|false
+     * The signature of this method changed twice; neither change affects what the method accepts or returns at runtime:
+     *   - before 6.3.0: public function decr(string $key, string $column, int|float $incrby = 1): int|float
+     *   - 6.3.0:        public function decr(string $key, string $column, int|float $incrby = 1): int|float|false
+     *   - since 6.3.1:  public function decr(string $key, string $column, mixed $incrby = 1): int|float|false
+     * Swoole 6.3.0 added FALSE to the declared return type (FALSE was already returned on failure), and Swoole 6.3.1
+     * declared $incrby as mixed, since the method has always converted any value passed to it (e.g., numeric string
+     * "2").
      *
      * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @param string $column Column name. The column must exist and must be of type Table::TYPE_INT or
      *                       Table::TYPE_FLOAT; otherwise, a warning ("column[...] does not exist" or "can't execute
      *                       'decr' on a string type column") is triggered, no column value is decremented, and FALSE
      *                       is returned.
-     * @param int|float $incrby The value to decrement by. It's cast to an integer for columns of type Table::TYPE_INT,
-     *                          and to a float for columns of type Table::TYPE_FLOAT.
+     * @param mixed $incrby The value to decrement by, normally an integer or a float. It's converted to an integer for
+     *                      columns of type Table::TYPE_INT, and to a float for columns of type Table::TYPE_FLOAT, the
+     *                      same way as (int) and (float) casts do; e.g., numeric string "2" is accepted as 2.
      * @return int|float|false The new value of the column, or FALSE on failure.
      * @see \Swoole\Table::incr()
      */
-    public function decr(string $key, string $column, int|float $incrby = 1): int|float|false
+    public function decr(string $key, string $column, mixed $incrby = 1): int|float|false
     {
     }
 

@@ -136,11 +136,20 @@ class Client
     /**
      * Optional name of the client, as passed to the constructor.
      *
-     * For persistent connections (socket type including the SWOOLE_KEEP flag), when a non-empty name was given it
-     * entirely REPLACES "host:port" as the key used to look up pooled connections (rather than being combined with
-     * it), so two persistent clients that use the same name can end up sharing a pooled connection even when they
-     * connect to different servers. The property is NULL when the constructor's $id parameter wasn't passed at
-     * all; it's an empty string, not NULL, when the constructor was explicitly given an empty string.
+     * For persistent connections (socket type including the SWOOLE_KEEP flag), the name is part of the key used to look
+     * up pooled connections. Since Swoole 6.3.1, a pooled connection is reused only when the socket type, the host, the
+     * port, and the name all match, so clients given different names don't share connections. Before 6.3.1, a non-empty
+     * name entirely REPLACED "host:port" as the key (rather than being combined with it), so two persistent clients
+     * that used the same name could end up sharing a pooled connection even when they connected to different servers.
+     *
+     * Since Swoole 6.3.1, in a build with thread support (Swoole installed with the "--enable-swoole-thread"
+     * configuration option) running in PHP CLI mode, idle connections of TCP clients without SSL that were given a
+     * non-empty name can be reused by any PHP thread of the process (at most 1024 such idle connections are kept);
+     * other persistent connections are reused only within the thread that created them. Give clients different names
+     * when their connections carry different session state.
+     *
+     * The property is NULL when the constructor's $id parameter wasn't passed at all; it's an empty string, not NULL,
+     * when the constructor was explicitly given an empty string.
      */
     public ?string $id = null;
 
@@ -159,7 +168,7 @@ class Client
      *
      * @param int $type Socket type. Please check comments on property $type for more details.
      * @param bool $async Whether to enable asynchronous I/O or not. Since v4.4.8, this class supports synchronous I/O (in blocking mode) only; passing TRUE throws an \Error.
-     * @param string $id Optional name of the client, stored in property $id. For persistent connections (socket type including the SWOOLE_KEEP flag), when non-empty, this replaces "host:port" as the whole key used to look up pooled connections (see property $id for the details/caveats).
+     * @param string $id Optional name of the client, stored in property $id. For persistent connections (socket type including the SWOOLE_KEEP flag), it's part of the key used to look up pooled connections; before Swoole 6.3.1, when non-empty, it replaced "host:port" as the whole key (see property $id for the details/caveats).
      * @see \Swoole\Client::connect()
      * @see \Swoole\Client::$id
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
@@ -198,6 +207,12 @@ class Client
      * 6.3.0, an invalid setting (e.g., an SSL certificate file that doesn't exist, an empty "package_eof", or a
      * "bind_address" the client can't bind to) makes method connect() throw a \Swoole\Exception; before 6.3.0, it
      * raised a fatal error (E_ERROR) or a warning instead.
+     *
+     * Since Swoole 6.3.1, turning on setting "ssl_verify_peer" also makes the client check that the server's
+     * certificate is issued for the host connected to (or, through a SOCKS5 or HTTP proxy, for the host the proxy
+     * connects to), unless setting "ssl_host_name" names another host to check against; a certificate that doesn't
+     * match makes the SSL handshake fail. Before 6.3.1, the host name was checked only when setting "ssl_host_name" was
+     * given. This applies to class \Swoole\Async\Client too.
      *
      * @param array $settings Client settings, merged into any settings passed to previous calls of this method.
      * @return bool Always TRUE.
@@ -334,7 +349,8 @@ class Client
      *                                  class \Swoole\Async\Client only; passing any value to it here (even NULL)
      *                                  makes this method throw a \Swoole\Exception, since synchronous clients don't
      *                                  support the callback.
-     * @return bool TRUE if SSL handshake is successful; otherwise FALSE.
+     * @return bool TRUE if SSL handshake is successful; otherwise FALSE. Since Swoole 6.3.1, a failed handshake also
+     *              closes the connection, with property $errCode updated; before 6.3.1, the connection was left open.
      * @throws \Swoole\Exception When an SSL setting passed to method set() is invalid (since Swoole 6.3.0).
      */
     public function enableSSL(?callable $onSslReady = null): bool
@@ -412,6 +428,10 @@ class Client
      * $force. Before 6.2.5, the decision was based on the last error recorded on the client only, so a half-shut-down
      * connection, or one the server had already closed without an error being recorded, could be put back into the
      * pool and handed out again later.
+     *
+     * Since Swoole 6.3.1, a connection that still holds data not read yet (received from the server, or buffered by
+     * the client or by SSL), or whose last send or receive didn't complete, is closed for real as well, so the next
+     * client reusing it never sees leftovers of an earlier exchange.
      *
      * @param bool $force Whether to force-close the connection even if it's a healthy persistent connection.
      * @return bool TRUE if succeeds; otherwise FALSE.

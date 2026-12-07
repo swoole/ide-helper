@@ -680,12 +680,16 @@ class Process
      *                                    discarded quietly, while before 6.2.5 Swoole still caught it and logged a
      *                                    warning about an unhandled signal each time it arrived (or, when SIG_IGN
      *                                    replaced a handler registered earlier, reverted the signal to its default
-     *                                    action instead).
+     *                                    action instead). Since Swoole 6.3.1, passing null for a signal ignored this
+     *                                    way restores the signal's original behavior; before 6.3.1, that failed with
+     *                                    a warning, since no handler had been registered for the signal.
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the
-     *              signal number is invalid, when the signal is already handled internally by Swoole itself, or when
-     *              null is passed but no handler has been registered for the signal. Since Swoole 6.2.5, a signal that
-     *              Swoole merely ignores (like SIGPIPE in the worker processes of a server) doesn't count as handled
-     *              by Swoole, so a handler can be registered for it; before 6.2.5, doing so failed as well.
+     *              signal number is invalid (since Swoole 6.3.1, that includes 0, as well as SIGKILL and SIGSTOP,
+     *              which no process can catch or ignore), when the signal is already handled internally by Swoole
+     *              itself, or when null is passed but no handler has been registered for the signal. Since Swoole
+     *              6.2.5, a signal that Swoole merely ignores (like SIGPIPE in the worker processes of a server)
+     *              doesn't count as handled by Swoole, so a handler can be registered for it; before 6.2.5, doing so
+     *              failed as well.
      * @see \Swoole\Process::alarm()
      * @see \Swoole\Process::wait()
      * @see \Swoole\Process::kill()
@@ -732,7 +736,9 @@ class Process
      * @param int $signal_no The signal to send. Default to SIGTERM (15).
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the
      *              signal can't be sent (the error is suppressed, though, when $signal_no is 0 and the target process
-     *              simply doesn't exist).
+     *              simply doesn't exist). Since Swoole 6.3.1, it also returns false with a warning when $pid doesn't
+     *              fit in a 32-bit signed integer, or $signal_no is negative or too large, instead of sending the
+     *              signal to whatever process the truncated value happened to point to.
      * @see \Swoole\Process::wait()
      * @see \Swoole\Process::signal()
      * @see https://www.man7.org/linux/man-pages/man2/kill.2.html

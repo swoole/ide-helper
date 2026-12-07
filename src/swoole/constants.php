@@ -9,13 +9,13 @@ declare(strict_types=1);
  * source code (it kept reporting 60103, the value from Swoole 6.1.3), and Swoole 6.1.5 corrected it straight to
  * 60105. Keep this in mind when comparing against SWOOLE_VERSION_ID to detect Swoole 6.1.4.
  *
- * @see https://github.com/swoole/swoole-src/blob/v6.3.0/include/swoole_version.h#L26
+ * @see https://github.com/swoole/swoole-src/blob/v6.3.1/include/swoole_version.h#L26
  */
-define('SWOOLE_VERSION', '6.3.0');
-define('SWOOLE_VERSION_ID', 60300);
+define('SWOOLE_VERSION', '6.3.1');
+define('SWOOLE_VERSION_ID', 60301);
 define('SWOOLE_MAJOR_VERSION', 6);
 define('SWOOLE_MINOR_VERSION', 3);
-define('SWOOLE_RELEASE_VERSION', 0);
+define('SWOOLE_RELEASE_VERSION', 1);
 define('SWOOLE_EXTRA_VERSION', '');
 
 /*
@@ -160,7 +160,7 @@ define('SWOOLE_STRERROR_SWOOLE', 9);
  * @see swoole_last_error()
  * @see swoole_strerror()
  * @see SWOOLE_STRERROR_SWOOLE
- * @see https://github.com/swoole/swoole-src/blob/v6.3.0/include/swoole_error.h#L23
+ * @see https://github.com/swoole/swoole-src/blob/v6.3.1/include/swoole_error.h#L23
  */
 // Common errors.
 define('SWOOLE_ERROR_MALLOC_FAIL', 501);
@@ -238,6 +238,7 @@ define('SWOOLE_ERROR_HTTP2_STREAM_NOT_FOUND', 3003);
 define('SWOOLE_ERROR_HTTP2_STREAM_IGNORE', 3004);
 define('SWOOLE_ERROR_HTTP2_SEND_CONTROL_FRAME_FAILED', 3005);
 define('SWOOLE_ERROR_HTTP2_INTERNAL_ERROR', 3006); // @since 6.1.0
+define('SWOOLE_ERROR_HTTP2_TOO_MANY_STREAMS', 3008); // @since 6.3.1
 // Asynchronous I/O errors.
 define('SWOOLE_ERROR_AIO_BAD_REQUEST', 4001);
 define('SWOOLE_ERROR_AIO_CANCELED', 4002);

@@ -153,6 +153,8 @@ final class Thread
      *                       Thread::getArguments().
      * @throws Exception When $entry is an empty string, or when the operating system fails to create the new thread.
      * @throws \Error When the constructor is called more than once on the same object (since Swoole 6.2.4).
+     * @throws \ValueError When the thread runs a PHP script file and one of the arguments is an array that contains
+     *                     itself through a reference (since Swoole 6.3.1).
      * @see Thread::getArguments()
      * @see Thread::getResult()
      */

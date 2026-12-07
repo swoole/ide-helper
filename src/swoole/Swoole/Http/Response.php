@@ -296,9 +296,15 @@ class Response
      * response body yourself to match the declared encoding. Before 6.1.5, automatic compression was skipped only
      * when the "Content-Encoding" header was set to an empty string.
      *
+     * The signature of this method changed in Swoole 6.3.1. It only declares what the method already accepted:
+     * Swoole stores the value as given and converts it to a string when sending the response, so an object with a
+     * __toString() method worked before 6.3.1 too.
+     *   - before: public function header(string $key, string|array $value, bool $format = true): bool
+     *   - now:    public function header(string $key, string|array|\Stringable $value, bool $format = true): bool
+     *
      * @param string $key Name of the header.
-     * @param string|array $value Value(s) of the header. When an array is given, the header is sent multiple times,
-     *                            once for each value in the array.
+     * @param string|array|\Stringable $value Value(s) of the header. When an array is given, the header is sent
+     *                                        multiple times, once for each value in the array.
      * @param bool $format Format (capitalize) the header name or leave it as is.
      *                     For example, HTTP header name "cOntent-tYpe" is converted to "Content-Type" by default.
      * @return bool Return TRUE on success; return FALSE when failed, e.g., when the header name is longer than 127
@@ -307,7 +313,7 @@ class Response
      * @alias This method has an alias of \Swoole\Http\Response::setHeader().
      * @see \Swoole\Http\Response::setHeader()
      */
-    public function header(string $key, string|array $value, bool $format = true): bool
+    public function header(string $key, string|array|\Stringable $value, bool $format = true): bool
     {
     }
 
@@ -319,9 +325,15 @@ class Response
      * response body yourself to match the declared encoding. Before 6.1.5, automatic compression was skipped only
      * when the "Content-Encoding" header was set to an empty string.
      *
+     * The signature of this method changed in Swoole 6.3.1. It only declares what the method already accepted:
+     * Swoole stores the value as given and converts it to a string when sending the response, so an object with a
+     * __toString() method worked before 6.3.1 too.
+     *   - before: public function setHeader(string $key, string|array $value, bool $format = true): bool
+     *   - now:    public function setHeader(string $key, string|array|\Stringable $value, bool $format = true): bool
+     *
      * @param string $key Name of the header.
-     * @param string|array $value Value(s) of the header. When an array is given, the header is sent multiple times,
-     *                            once for each value in the array.
+     * @param string|array|\Stringable $value Value(s) of the header. When an array is given, the header is sent
+     *                                        multiple times, once for each value in the array.
      * @param bool $format Format (capitalize) the header name or leave it as is.
      *                     For example, HTTP header name "cOntent-tYpe" is converted to "Content-Type" by default.
      * @return bool Return TRUE on success; return FALSE when failed, e.g., when the header name is longer than 127
@@ -331,7 +343,7 @@ class Response
      * @see \Swoole\Http\Response::header()
      * @since 4.4.0
      */
-    public function setHeader(string $key, string|array $value, bool $format = true): bool
+    public function setHeader(string $key, string|array|\Stringable $value, bool $format = true): bool
     {
     }
 
@@ -435,7 +447,11 @@ class Response
      * is used. Call method Response::end() afterwards to finish the response.
      *
      * On an HTTP/2 connection, each call sends one DATA frame instead, since the HTTP/2 protocol has no chunked
-     * transfer encoding.
+     * transfer encoding. When called outside a coroutine (e.g., with server option "enable_coroutine" turned off),
+     * this method can't wait for the client to accept more data, so since Swoole 6.3.1 it either sends the whole
+     * chunk or returns FALSE without sending any part of it. When the client hasn't allowed enough data yet (HTTP/2
+     * flow control), FALSE is returned with swoole_last_error() reporting SWOOLE_ERROR_OUTPUT_SEND_YIELD, and the same
+     * chunk can safely be written again later. Inside a coroutine, the method waits for the client instead.
      *
      * Unlike method Response::end(), which sends the whole response body in one single write, this method allows
      * sending a response body of any size; each chunk itself is still subject to server option "buffer_output_size"
@@ -592,6 +608,10 @@ class Response
      * @throws \Swoole\Exception Since Swoole 6.3.0, when the \Swoole\Http\Request object given has no HTTP context
      *                           attached (e.g., it was created with the "new" operator instead of by Swoole), or when
      *                           only a session ID is given while no server is running in the current process.
+     *                           Since Swoole 6.3.1, also when the \Swoole\Http\Request object given is already
+     *                           bound to a Response object (e.g., by an earlier call to this method), with the
+     *                           exception code set to SWOOLE_ERROR_INVALID_PARAMS; before 6.3.1, the new Response
+     *                           object replaced the old one, which could crash the process later on.
      * @see \Swoole\Http\Response::detach()
      * @see \Swoole\Server::send()
      */

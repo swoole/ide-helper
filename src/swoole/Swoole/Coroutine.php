@@ -19,11 +19,13 @@ use Swoole\Coroutine\Iterator;
  *
  * Once the first coroutine has been created, a few PHP functions that can't work safely alongside coroutines are
  * disabled for the rest of the program: functions pcntl_fork(), pcntl_rfork(), pcntl_wait(), pcntl_waitpid(),
- * pcntl_sigtimedwait(), and pcntl_sigwaitinfo() (calling any of them raises an E_WARNING level error saying it has
- * been disabled for security reasons; use class \Swoole\Process to manage child processes instead), and, since
- * Swoole 6.2.4 on PHP 8.4 and later, function http_get_last_response_headers() (an E_WARNING level error says it is
- * not supported in Swoole coroutines; the headers it reports are shared by the whole process, so they can't be told
- * apart per coroutine).
+ * pcntl_sigtimedwait(), and pcntl_sigwaitinfo() (calling any of them raises an E_WARNING level error saying it has been
+ * disabled for security reasons; use class \Swoole\Process to manage child processes instead, and method
+ * \Swoole\Process::signal() to handle signals), plus, since Swoole 6.3.1, functions pcntl_forkx(), pcntl_waitid(),
+ * pcntl_alarm(), pcntl_signal(), and pcntl_sigprocmask(), which could replace Swoole's own signal handling or timers;
+ * and, since Swoole 6.2.4 on PHP 8.4 and later, function http_get_last_response_headers() (an E_WARNING level error
+ * says it is not supported in Swoole coroutines; the headers it reports are shared by the whole process, so they can't
+ * be told apart per coroutine).
  *
  * Since Swoole 6.3.0, each coroutine keeps its own error reporting level: calling function error_reporting() (or using
  * the @ error control operator) inside a coroutine affects that coroutine only, and a new coroutine starts with the

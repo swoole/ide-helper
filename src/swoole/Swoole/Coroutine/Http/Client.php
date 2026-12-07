@@ -155,6 +155,10 @@ class Client
      *     Since Swoole 6.3.0, this is also the case when setting "body_decompression" is on and the compressed body
      *     of the response is corrupt or stops before the end of the compressed data (property $errCode is then
      *     SWOOLE_ERROR_HTTP_INVALID_PROTOCOL); before, such a body could be accepted, cut short or still compressed.
+     *     Since Swoole 6.3.1, the same goes for a response whose "Content-Encoding" header lists more than one coding
+     *     (e.g., "gzip, br" or "gzip, gzip") while setting "body_decompression" is on, since the client decodes one
+     *     coding only; the connection is closed too. Turn setting "body_decompression" off to receive such a body
+     *     as is and decode it yourself.
      *   - SWOOLE_HTTP_CLIENT_ESTATUS_SEND_FAILED (-4): failed to send the request.
      */
     public int $statusCode = 0;
@@ -302,7 +306,8 @@ class Client
      *
      * In defer mode, methods sending a request (e.g., Client::execute(), Client::get(), and Client::post()) return
      * right after the request is sent, without waiting for the response; call method Client::recv() to wait for and
-     * process the response when needed.
+     * process the response when needed. Since Swoole 6.3.1, no other request can be sent until that response is
+     * received: such a call returns FALSE, with property $errCode set to SOCKET_EBUSY (see method Client::execute()).
      *
      * @param bool $defer Whether to enable defer mode.
      * @return bool Return TRUE always.
@@ -458,6 +463,12 @@ class Client
      * close the connection and retry the request transparently, at most that many extra times; if the last attempt
      * still gets a 502 or 503 response, the request is treated as failed and FALSE is returned. The same setting also
      * makes the client retry a failed connection attempt up to that many extra times.
+     *
+     * Since Swoole 6.3.1, a client handles one request at a time: while a request is in progress (e.g., started by
+     * another coroutine, or sent in defer mode with its response not received yet), this method, as well as methods
+     * Client::get(), Client::post(), Client::download(), and Client::upgrade(), returns FALSE right away, with
+     * property $errCode set to SOCKET_EBUSY and property $errMsg to "The HTTP client already has a request in
+     * progress".
      *
      * @param string $path The path (plus optional query string) to request, e.g., "/index.php?a=b".
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,

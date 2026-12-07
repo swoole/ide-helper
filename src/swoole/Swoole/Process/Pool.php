@@ -162,8 +162,15 @@ class Pool
      * string that can't be parsed) makes this method throw a \Swoole\Exception; before 6.3.0, it raised a warning (or,
      * for a size string that can't be parsed, a fatal error) instead.
      *
+     * Since Swoole 6.3.1, the rule the constructor applies to coroutine support applies here too: turning on
+     * \Swoole\Constant::OPTION_ENABLE_COROUTINE for a pool whose IPC mode is SWOOLE_IPC_MSGQUEUE or SWOOLE_IPC_SOCKET
+     * throws an \Error, without changing any setting. Before 6.3.1, the option was accepted, leaving the pool in a
+     * mode it doesn't support.
+     *
      * @param array $settings Runtime options, as described above.
      * @throws \Swoole\Exception When a setting is invalid (since Swoole 6.3.0).
+     * @throws \Error When coroutine support is turned on for a pool using IPC mode SWOOLE_IPC_MSGQUEUE or
+     *                SWOOLE_IPC_SOCKET (since Swoole 6.3.1).
      * @see \Swoole\Constant::OPTION_ENABLE_COROUTINE
      * @see \Swoole\Constant::OPTION_ENABLE_MESSAGE_BUS
      * @see \Swoole\Constant::OPTION_MAX_PACKAGE_SIZE

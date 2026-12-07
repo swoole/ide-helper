@@ -232,6 +232,10 @@ class Port
      * Since Swoole 6.3.0, an invalid setting (e.g., an unknown "package_length_type", or an offset that is too large)
      * makes this method throw a \Swoole\Exception; before 6.3.0, it raised a fatal error (E_ERROR) instead.
      *
+     * Since Swoole 6.3.1, this method throws a \Swoole\Exception when called after the server has started (except
+     * from a worker thread of a server running in thread mode; see the return value below), without changing any
+     * setting. Before 6.3.1, it went on and changed the settings of a running server.
+     *
      * The signature of this method changed in Swoole 6.3.0 (only the return type changed):
      *   - before: public function set(array $settings): void
      *   - now:    public function set(array $settings): bool
@@ -241,7 +245,8 @@ class Port
      *              worker thread of a server running in thread mode, where only option "package_length_func" is
      *              applied).
      * @throws \Swoole\Exception When a setting is invalid, or when the port object wasn't created through method
-     *                           \Swoole\Server::listen() (since Swoole 6.3.0).
+     *                           \Swoole\Server::listen() (since Swoole 6.3.0), or when the server has started
+     *                           already (since Swoole 6.3.1).
      * @see \Swoole\Server\Port::$setting
      * @see \Swoole\Server::set()
      * @see \Swoole\Constant

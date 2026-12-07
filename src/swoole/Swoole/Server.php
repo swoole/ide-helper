@@ -468,8 +468,8 @@ class Server
      * @return bool Returns true on success, or false on failure.
      * @see \Swoole\Server\Port::on()
      * @see \Swoole\Server::getCallback()
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.0/ext-src/swoole_server.cc#L53
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.0/ext-src/swoole_server_port.cc#L33
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.1/ext-src/swoole_server.cc#L53
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.1/ext-src/swoole_server_port.cc#L33
      */
     public function on(string $event_name, callable $callback): bool
     {
@@ -505,6 +505,13 @@ class Server
      * invalid settings raised a fatal error (E_ERROR) or a warning instead, and calling it after the server had been
      * started raised a warning with FALSE returned.
      *
+     * Since Swoole 6.3.1, settings "user", "group", and "chroot" are checked by this method, except on Windows: a
+     * user or group that doesn't exist, or a "chroot" path that isn't an existing directory, makes this method throw a
+     * \Swoole\Exception without applying any of the settings given. Likewise, a "task_tmpdir" that isn't an absolute
+     * path, can't be created, isn't a directory, or isn't writable makes this method emit a warning and return FALSE
+     * before applying any of the settings given; before 6.3.1, such a "task_tmpdir" was reported with a warning, and
+     * the other settings were applied anyway.
+     *
      * Since Swoole 6.3.0, setting "service_name" makes the server register itself under that name with a service
      * registry through a name resolver (e.g., \Swoole\NameResolver\Consul or \Swoole\NameResolver\Nacos) once it
      * starts, keep the registration alive with periodic heartbeats, and remove it when the server shuts down. Related
@@ -532,7 +539,8 @@ class Server
      *              "package_length_func" given in such a call from a worker thread is still registered for the primary
      *              port, since each worker thread needs its own copy of that callback. Since Swoole 6.3.0, FALSE is
      *              also returned when setting "document_root" names a directory that doesn't exist (a warning is
-     *              emitted); before 6.3.0, such a setting was ignored with the same warning.
+     *              emitted); before 6.3.0, such a setting was ignored with the same warning. Since Swoole 6.3.1,
+     *              FALSE is also returned when setting "task_tmpdir" is invalid (see above).
      * @throws \Swoole\Exception When a setting is invalid, or when the server has already been started (since Swoole 6.3.0).
      * @see \Swoole\Server::$setting
      * @see \Swoole\Server\Port::set()
@@ -618,9 +626,14 @@ class Server
      * it keeps writing until the whole payload has been handed over to the operating system. It can be used in the
      * SWOOLE_BASE mode only, and only in event worker processes.
      *
+     * Since Swoole 6.3.1, this method also fails in the SWOOLE_THREAD mode (with a warning), and when data sent
+     * earlier through method \Swoole\Server::send() is still waiting in the send buffer of the connection, so that
+     * the data never overtakes what was sent before it. In both cases, function swoole_last_error() returns
+     * SWOOLE_ERROR_OPERATION_NOT_SUPPORT; use method \Swoole\Server::send() instead.
+     *
      * @param int $conn_fd Session ID of the connection.
      * @param string $send_data The data to send. It must not be empty.
-     * @return bool Returns true on success. Returns false on failure, e.g., the data given is empty, the connection does not exist, or the method is used in the SWOOLE_PROCESS mode or in a task worker process.
+     * @return bool Returns true on success. Returns false on failure, e.g., the data given is empty, the connection does not exist, or the method is used in the SWOOLE_PROCESS mode or in a task worker process (since Swoole 6.3.1, also in the SWOOLE_THREAD mode, or when earlier data is still queued; see above).
      * @see \Swoole\Server::send()
      * @see SWOOLE_BASE
      */
@@ -863,6 +876,10 @@ class Server
      * swoole_last_error() returning SWOOLE_ERROR_TASK_DISPATCH_FAIL (this was already the case inside a coroutine,
      * through method taskCo()).
      *
+     * Since Swoole 6.3.1, when this method is called inside a coroutine, a task whose result arrives but can't be
+     * unserialized (a warning is emitted) gets false in the returned array as soon as that result arrives; before
+     * 6.3.1, it was treated as unfinished until the timeout was exceeded.
+     *
      * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023 (with more tasks, a warning is
      *                       raised and false is returned). Must not be empty.
      * @param float $timeout The maximum waiting time (in seconds) for the task results. Tasks still unfinished when it
@@ -936,6 +953,10 @@ class Server
      * returned array, and this method still waits for the results of the other tasks. Before, such a failure could
      * make this method return before all the other tasks had finished, leaving their results out, and the results of
      * tasks near the end of the $tasks array could be dropped with a warning.
+     *
+     * Since Swoole 6.3.1, when this method is called inside a coroutine, a task whose result arrives but can't be
+     * unserialized (a warning is emitted) gets false in the returned array as soon as that result arrives; before
+     * 6.3.1, it was treated as unfinished until the timeout was exceeded.
      *
      * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023 (with more tasks, a warning is
      *                       raised and false is returned). Must not be empty: an empty array makes this method return
@@ -1092,7 +1113,7 @@ class Server
      * @see \Swoole\Server::protect()
      * @see \Swoole\Constant::OPTION_HEARTBEAT_IDLE_TIME
      * @see \Swoole\Constant::OPTION_HEARTBEAT_CHECK_INTERVAL
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.0/ext-src/swoole_server.cc#L3391 The actual default value of parameter $ifCloseConnection
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.1/ext-src/swoole_server.cc#L3440 The actual default value of parameter $ifCloseConnection
      */
     public function heartbeat(bool $ifCloseConnection = false): array|false
     {
@@ -1284,7 +1305,14 @@ class Server
      *
      * The command must have been registered through method \Swoole\Server::addCommand() before the server started.
      * This method must be called inside a coroutine; the current coroutine is suspended until the response of the
-     * command arrives.
+     * command arrives. Since Swoole 6.3.1, when that coroutine is canceled (see method \Swoole\Coroutine::cancel())
+     * or the server shuts down while waiting, false is returned, with function swoole_last_error() returning
+     * SWOOLE_ERROR_CO_CANCELED.
+     *
+     * Since Swoole 6.3.1, in the SWOOLE_THREAD mode, this method can only be called from the master thread (otherwise
+     * swoole_last_error() returns SWOOLE_ERROR_SERVER_UNRELATED_THREAD), and only with SWOOLE_SERVER_COMMAND_MASTER as
+     * the target process type (otherwise swoole_last_error() returns SWOOLE_ERROR_OPERATION_NOT_SUPPORT); false is
+     * returned in both cases.
      *
      * @param string $name Name of the command to run.
      * @param int $process_id ID of the target process, e.g., a worker ID when the command runs in an event worker or a task worker process.
@@ -1311,6 +1339,10 @@ class Server
      *
      * Commands can be added to the master process, the manager process, or worker processes. Commands can only be added
      * before the server is started.
+     *
+     * Since Swoole 6.3.1, in the SWOOLE_THREAD mode, only commands for the master thread can be added: when parameter
+     * $accepted_process_types holds anything but SWOOLE_SERVER_COMMAND_MASTER, a warning is emitted and FALSE is
+     * returned, with function swoole_last_error() returning SWOOLE_ERROR_OPERATION_NOT_SUPPORT.
      *
      * @param string $name Name of the command.
      * @param int $accepted_process_types One or multiple types of processes. e.g., "SWOOLE_SERVER_COMMAND_EVENT_WORKER | SWOOLE_SERVER_COMMAND_TASK_WORKER". Reactor threads (SWOOLE_SERVER_COMMAND_REACTOR_THREAD) are not supported.

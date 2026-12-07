@@ -18,7 +18,8 @@ namespace Swoole\Thread;
  * \Swoole\Thread\* objects (e.g., \Swoole\Thread\Lock) are shared as they are; stream and socket resources/objects
  * are re-created in the reading thread from a duplicate of their file descriptor (a \Swoole\Thread\Error object is
  * read back instead when that fails); any other object is serialized when stored and unserialized when read, so it
- * must be serializable.
+ * must be serializable. Since Swoole 6.3.1, storing an array that contains itself (through a reference) throws a
+ * \ValueError, and the values already stored are left unchanged.
  *
  * This class is available only when PHP is compiled with Zend Thread Safety (ZTS) enabled and Swoole is installed with
  * the "--enable-swoole-thread" configuration option.

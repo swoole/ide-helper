@@ -79,7 +79,9 @@ class Event
      *                    readability or writability.
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the
      *              event loop doesn't exist, when $fd is unrecognized or not being watched, or when no callback is
-     *              available for one of the events in $events.
+     *              available for one of the events in $events. Since Swoole 6.3.1, the callbacks registered before
+     *              stay in use when the method fails; before 6.3.1, the callbacks passed in could replace them even
+     *              though the method failed.
      * @alias This method has an alias function \swoole_event_set().
      * @see \swoole_event_set()
      * @see \Swoole\Event::add()

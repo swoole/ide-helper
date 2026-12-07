@@ -57,7 +57,9 @@ class System
      * The command is executed through the shell in a child process. The calling coroutine yields until the command
      * finishes, without blocking the process; meanwhile, other coroutines within the same process keep running.
      *
-     * @param string $command The command to be executed.
+     * @param string $command The command to be executed. Since Swoole 6.3.1, a command containing a NUL byte ("\0")
+     *                        makes this method throw a \ValueError; before 6.3.1, the command was silently cut off at
+     *                        that byte.
      * @param bool $get_error_stream If TRUE, the error output of the command (its standard error) is captured as
      *                               part of field "output" of the return value as well. By default, only the standard
      *                               output of the command is captured.
@@ -228,8 +230,11 @@ class System
      * @param float $timeout The maximum time to wait (in seconds). If specified as a negative number (which is the
      *                       default), it waits indefinitely until the child process exits.
      * @return array|false Returns FALSE on failure (e.g., when the given process is not a child process of the current
-     *                     process, or when it doesn't exit within the given timeout). Otherwise, returns an array with
-     *                     the following fields in it:
+     *                     process, or when it doesn't exit within the given timeout). Since Swoole 6.3.1, FALSE is
+     *                     also returned right away when another coroutine is already waiting for the same child process
+     *                     (function swoole_last_error() then returns SOCKET_EBUSY), and, with a warning, when $pid
+     *                     doesn't fit in a 32-bit signed integer. Otherwise, returns an array with the following fields
+     *                     in it:
      *                     - pid: Process ID of the child process that exited.
      *                     - code: The exit code of the child process. 0 typically means the process finished successfully.
      *                     - signal: The signal number that terminated the child process, or 0 if it exited normally.
@@ -262,7 +267,9 @@ class System
      * @return int|false Returns the signal number received on success. Returns FALSE on failure, e.g., when none of
      *                   the given signals arrives within the given timeout; a warning is raised as well when a
      *                   signal listener has already been registered elsewhere (e.g., through method
-     *                   \Swoole\Process::signal()), or when an invalid signal number is in the list.
+     *                   \Swoole\Process::signal(), or, since Swoole 6.3.1, by another coroutine still waiting in this
+     *                   method for the same signal), or when an invalid signal number is in the list (since Swoole
+     *                   6.3.1, that includes 0, as well as SIGKILL and SIGSTOP, which no process can catch).
      * @alias This method has an alias of \Swoole\Coroutine::waitSignal().
      * @see \Swoole\Coroutine::waitSignal()
      * @since 4.5.0

@@ -25,6 +25,8 @@ final class Handler implements \Stringable
     // libcurl error 65 is not exposed as a PHP constant on every supported version.
     private const ERROR_SEND_FAIL_REWIND = 65;
 
+    private const READFUNC_ABORT = 0x10000000;
+
     private const DEFAULT_INFO = [
         'url'                     => '',
         'content_type'            => null,
@@ -89,7 +91,7 @@ final class Handler implements \Stringable
     /** @var resource|null */
     private mixed $infile = null;
 
-    private int $infileSize = PHP_INT_MAX;
+    private int $infileSize = -1;
 
     /** @var resource|null */
     private mixed $outputStream = null;
@@ -214,7 +216,14 @@ final class Handler implements \Stringable
 
     public function exec(): string|bool
     {
-        return $this->execute();
+        $callbackUpload = null;
+        try {
+            return $this->execute($callbackUpload);
+        } finally {
+            if (is_resource($callbackUpload)) {
+                fclose($callbackUpload);
+            }
+        }
     }
 
     public function getInfo(?int $opt = null): mixed
@@ -957,7 +966,51 @@ final class Handler implements \Stringable
         return true;
     }
 
-    private function execute(): string|bool
+    /**
+     * @param resource $stream
+     */
+    private function readCallbackUpload($stream, int $size, ?float $deadline, float $timeBegin): ?int
+    {
+        $read   = $this->readFunction;
+        $input  = $this->infile;
+        $length = 0;
+        while ($size < 0 || $length < $size) {
+            $limit = $size < 0 ? 8192 : min(8192, $size - $length);
+            $data  = $read($this, $input, $limit);
+            if ($deadline !== null && self::remainingTimeout($deadline) <= 0) {
+                $this->setTimeoutError($timeBegin);
+                return null;
+            }
+            if ($data === self::READFUNC_ABORT) {
+                $this->setError(CURLE_ABORTED_BY_CALLBACK, 'Upload aborted by read callback');
+                return null;
+            }
+            if ($data === '' || $data === 0) {
+                if ($size >= 0) {
+                    $this->setError(CURLE_READ_ERROR, 'Read callback ended before the configured upload size');
+                    return null;
+                }
+                break;
+            }
+            if (!is_string($data)) {
+                $this->setError(CURLE_READ_ERROR, 'Upload read callback must return a string');
+                return null;
+            }
+            // Match PHP's cURL binding when a callback returns more than requested.
+            if (strlen($data) > $limit) {
+                $data = substr($data, 0, $limit);
+            }
+            if (fwrite($stream, $data) !== strlen($data)) {
+                $this->setError(CURLE_READ_ERROR, 'Failed to buffer upload read callback data');
+                return null;
+            }
+            $length += strlen($data);
+        }
+        return $length;
+    }
+
+    /** @param resource|null $callbackUpload */
+    private function execute(mixed &$callbackUpload): string|bool
     {
         $this->setError(CURLE_OK, '');
         $this->writeError             = false;
@@ -1071,14 +1124,31 @@ final class Handler implements \Stringable
             $client->requestBody = null;
             $client->uploadFiles = null;
             $sendBody            = $method === 'POST' || $method === 'PUT';
-            if ($sendBody && ($this->infile || $infileData !== null)) {
+            if ($sendBody && $this->readFunction !== null && ($method === 'PUT' || $this->postData === null)
+                && $callbackUpload === null) {
+                // A seekable temporary stream provides a content length and can be replayed on redirects.
+                $upload = fopen('php://temp', 'w+b');
+                if ($upload === false) {
+                    $this->setError(CURLE_READ_ERROR, 'Failed to open a temporary upload stream');
+                    return false;
+                }
+                $callbackUpload = $upload;
+                $size           = $method === 'PUT' ? $this->infileSize : -1;
+                $infileLength   = $this->readCallbackUpload($callbackUpload, $size, $deadline, $timeBegin);
+                if ($infileLength === null) {
+                    return false;
+                }
+                $infileStream = $callbackUpload;
+                $infileOffset = 0;
+            }
+            if ($sendBody && ($infileStream !== null || $this->infile || $infileData !== null)) {
                 // Infile
                 // Notice: we make its priority higher than postData but raw cURL will send both of them
                 if ($infileData === null && $infileStream === null && $this->infileSize >= 0) {
                     $metadata = stream_get_meta_data($this->infile);
                     if ($metadata['seekable'] && in_array($metadata['stream_type'], ['STDIO', 'TEMP', 'MEMORY'], true)) {
                         $offset = ftell($this->infile);
-                        $stat = fstat($this->infile);
+                        $stat   = fstat($this->infile);
                         if ($offset !== false && $stat !== false && $stat['size'] - $offset >= $this->infileSize) {
                             $infileStream = $this->infile;
                             $infileOffset = $offset;
@@ -1336,10 +1406,6 @@ final class Handler implements \Stringable
         }
         if ($this->writeFunction !== null) {
             return true;
-        }
-        if ($client->body && $this->readFunction) {
-            $cb = $this->readFunction;
-            $cb($this, $this->outputStream, strlen($client->body));
         }
         if ($this->returnTransfer) {
             return $this->transfer = $transfer;

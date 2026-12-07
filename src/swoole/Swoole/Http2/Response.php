@@ -26,17 +26,24 @@ class Response
     public int $streamId = 0;
 
     /**
-     * HTTP/2 error code of the stream (one of the SWOOLE_HTTP2_ERROR_* constant values). The property is declared for
-     * backward compatibility but, since Swoole 4.4.0, is never updated by Swoole; it always stays 0. When the server
-     * terminates a stream with an RST_STREAM frame, the stream is discarded quietly and no response is handed back at
-     * all.
+     * HTTP/2 error code of the stream (one of the SWOOLE_HTTP2_ERROR_* constant values), set when the server terminates
+     * the stream before its response is complete; it stays 0 otherwise.
+     *
+     * Since Swoole 6.3.1, when the server terminates a stream with an RST_STREAM frame, or refuses it in a GOAWAY
+     * frame, method \Swoole\Coroutine\Http2\Client::recv() returns a response for that stream with this property set to
+     * the error code, and property $statusCode set to SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET. From Swoole 4.4.0 to
+     * 6.3.0, this property was never updated by Swoole, and such a stream was discarded quietly with no response handed
+     * back at all.
      */
     public int $errCode = 0;
 
     /**
      * HTTP status code of the response (e.g., 200), taken from the ":status" pseudo-header sent by the server. It
      * stays 0 when no response headers have been received yet (e.g., on an individual piece of a streamed response
-     * that carries body data only).
+     * that carries body data only). Since Swoole 6.3.1, it's SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET (-3) when the
+     * server terminated the stream before the response was complete (see property $errCode).
+     *
+     * @see \Swoole\Http2\Response::$errCode
      */
     public int $statusCode = 0;
 
@@ -88,6 +95,10 @@ class Response
      *
      * When the server sends the body gzip-compressed (with a "content-encoding" response header starting with "gzip"),
      * it's decompressed automatically, as long as Swoole was built with zlib (which the build detects on its own).
+     * Since Swoole 6.3.1, a body made of several gzip members one after another is decompressed completely, and a
+     * body that is corrupt or ends before its gzip data is complete makes method
+     * \Swoole\Coroutine\Http2\Client::recv() close the connection and return FALSE, with property $errCode of the
+     * client set to SWOOLE_ERROR_HTTP_INVALID_PROTOCOL.
      */
     public ?string $data = null;
 }
