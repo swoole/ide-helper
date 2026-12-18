@@ -1218,6 +1218,15 @@ define('SWOOLE_DISPATCH_FDMOD', 2);
 define('SWOOLE_DISPATCH_IDLE_WORKER', 3);
 define('SWOOLE_DISPATCH_IPMOD', 4);
 define('SWOOLE_DISPATCH_UIDMOD', 5);
+/*
+ * Despite its name, this constant doesn't select a dispatch mode of its own: a custom dispatch function is set through
+ * server setting "dispatch_func", which is used whatever the "dispatch_mode" setting is. Swoole keeps the constant only
+ * so that older code referring to it keeps working. Setting it as the server's "dispatch_mode" option makes the server
+ * hand each request to whichever worker process is idle, i.e., it behaves the same as SWOOLE_DISPATCH_IDLE_WORKER.
+ *
+ * @see SWOOLE_DISPATCH_IDLE_WORKER
+ * @see \Swoole\Server::set()
+ */
 define('SWOOLE_DISPATCH_USERFUNC', 6);
 /*
  * The dispatch mode this constant used to select was dropped from Swoole in version 5.0.3; only the constant itself is

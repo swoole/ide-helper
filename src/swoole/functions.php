@@ -62,6 +62,9 @@ function swoole_async_dns_lookup_coro(string $domain_name, float $timeout = 60, 
  * Sets global runtime settings. It has to be called before the event loop is created; otherwise a fatal error is
  * raised.
  *
+ * In a multithreaded program (see \Swoole\Thread), only the main thread can change these settings: a call made from a
+ * child thread changes nothing and still returns TRUE.
+ *
  * Besides the settings listed below, this function also accepts the global settings and the asynchronous I/O settings
  * shared with method \Swoole\Coroutine::set(), e.g., "log_file", "log_level", "dns_server", "socket_timeout",
  * "aio_core_worker_num", and "aio_worker_num".
@@ -127,6 +130,8 @@ function swoole_coroutine_create(callable $func, ...$params): int|false
  *   echo '2';
  * });
  * ```
+ *
+ * It must be called inside a coroutine; otherwise a fatal error is raised.
  *
  * @param callable $callback The callback function to be deferred.
  * @alias This function has an alias function \defer() and an alias method \Swoole\Coroutine::defer().
@@ -636,6 +641,7 @@ function swoole_name_resolver_remove(NameResolver $ns): bool
  * @param int $events a SWOOLE_EVENT_READ or SWOOLE_EVENT_WRITE event, or both (SWOOLE_EVENT_READ | SWOOLE_EVENT_WRITE).
  * @return int|false Returns the file descriptor being watched on success, or false on failure (e.g. an unrecognized
  *                   $fd, a descriptor that is already being watched, or a missing callback for a requested event).
+ * @throws \Swoole\Exception When $read_callback or $write_callback is neither callable nor null.
  * @alias This function is an alias of method \Swoole\Event::add().
  * @see \Swoole\Event::add()
  */
@@ -670,6 +676,8 @@ function swoole_event_del(mixed $fd): bool
  *                    (SWOOLE_EVENT_READ | SWOOLE_EVENT_WRITE). Defaults to 0, which stops watching for both.
  * @return bool Returns true on success, or false on failure (e.g. the descriptor is not being watched, or a
  *              requested event has no matching callback set).
+ * @throws \Swoole\Exception When $read_callback or $write_callback is neither callable nor null (checked only
+ *                           after $fd is found in the event loop).
  * @alias This function is an alias of method \Swoole\Event::set().
  * @see \Swoole\Event::set()
  * @see swoole_event_add()
@@ -951,7 +959,11 @@ function swoole_timer_clear(int $timer_id): bool
 /**
  * Clear all timers set in current process.
  *
- * @return bool Returns true on success, false on failure.
+ * Only timers created in PHP (via functions swoole_timer_tick() and swoole_timer_after()) are cleared; timers created
+ * internally by Swoole itself are left alone.
+ *
+ * @return bool Returns true on success, or false when no timer has ever been added in the current process (or thread),
+ *              i.e., the timer scheduler is not initialized.
  * @alias This function is an alias of method \Swoole\Timer::clearAll().
  * @see \Swoole\Timer::clearAll()
  */

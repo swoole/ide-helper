@@ -576,6 +576,8 @@ class Coroutine
      *
      * @param string $domain_name The domain name to be resolved.
      * @param float $timeout The timeout for domain resolving (in seconds). No timeout if $timeout is no greater than 0.0.
+     *                       When omitted, the value of runtime option "socket_dns_timeout" (60 seconds by default)
+     *                       is used.
      * @param int $type The type of address to resolve. Should be either AF_INET or AF_INET6. Before Swoole 4.7.0, only AF_INET is supported.
      * @return string|false returns the resolved IP address on success, or false on failure.
      *                      Runtime option \Swoole\Constant::OPTION_DNS_LOOKUP_RANDOM determines which address to return
@@ -586,10 +588,10 @@ class Coroutine
      *                      configured through runtime option \Swoole\Constant::OPTION_DNS_CACHE_REFRESH_TIME. Note that
      *                      the cache is keyed by the domain name only: an address cached by an AF_INET lookup is also
      *                      returned for an AF_INET6 lookup of the same domain name (and vice versa) until it expires.
-     *                      When failed, function swoole_last_error() can be used to get the error code. Here are some
-     *                      common errors:
-     *                      - SWOOLE_ERROR_DNSLOOKUP_RESOLVE_FAILED: The domain name can not be resolved.
-     *                      - SWOOLE_ERROR_DNSLOOKUP_RESOLVE_TIMEOUT: Can't resolve the domain name within the given timeout.
+     *                      When the lookup fails, function swoole_last_error() returns
+     *                      SWOOLE_ERROR_DNSLOOKUP_RESOLVE_FAILED, whatever the cause (including when the domain name
+     *                      can't be resolved within the given timeout). An empty domain name makes the method raise a
+     *                      warning and return FALSE without a lookup.
      * @see \Swoole\Constant::OPTION_DNS_LOOKUP_RANDOM Runtime option to enable random DNS lookup (disabled by default).
      * @see \Swoole\Constant::OPTION_DNS_CACHE_REFRESH_TIME Runtime option to set refresh time for DNS cache (in seconds).
      * @see \Swoole\Coroutine::gethostbyname() This method is very similar to method \Swoole\Coroutine::gethostbyname(),

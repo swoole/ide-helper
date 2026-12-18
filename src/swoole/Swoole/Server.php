@@ -349,7 +349,15 @@ class Server
     /**
      * Constructor of the Swoole Server class.
      *
+     * NOTE: the method signature published by Swoole declares parameter $host with a default value of '0.0.0.0', but the
+     * constructor actually requires it; the signature declared here reflects the actual behavior. Earlier versions of
+     * this stub followed the published signature:
+     *   - before: public function __construct(string $host = '0.0.0.0', int $port = 0, int $mode = SWOOLE_BASE, int $sock_type = SWOOLE_SOCK_TCP)
+     *   - now:    public function __construct(string $host, int $port = 0, int $mode = SWOOLE_BASE, int $sock_type = SWOOLE_SOCK_TCP)
+     *
      * @param string $host IP address of the network socket, or path of the UNIX domain socket bound to the primary port. For details, please check property \Swoole\Server::$host.
+     *                     Omitting it throws an \ArgumentCountError.
+     *                     When it is "SYSTEMD" (case-insensitive) and $port is 0, the server listens on the sockets handed over by systemd socket activation instead (an \Error is thrown if there are none).
      * @param int $port The primary port of the server.
      *                  - If 0 is passed, a random (ephemeral) port will be assigned by the operating system. The port actually assigned is then accessible through property \Swoole\Server::$port.
      *                  - This parameter is ignored for UNIX domain socket (when parameter $sock_type is SWOOLE_SOCK_UNIX_STREAM or SWOOLE_SOCK_UNIX_DGRAM).
@@ -361,8 +369,9 @@ class Server
      * @throws Exception When called outside of PHP CLI mode, when a server is already running in the current
      *                   process, or when the server fails to listen on the given host and port.
      * @see \Swoole\Server::$mode
+     * @see https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html systemd socket activation
      */
-    public function __construct(string $host = '0.0.0.0', int $port = 0, int $mode = SWOOLE_BASE, int $sock_type = SWOOLE_SOCK_TCP)
+    public function __construct(string $host, int $port = 0, int $mode = SWOOLE_BASE, int $sock_type = SWOOLE_SOCK_TCP)
     {
     }
 
@@ -591,7 +600,8 @@ class Server
      * @return bool Returns true if the connection exists, or false if the connection does not exist or has been
      *              closed. Since Swoole 6.1.2, false is also returned while the connection is still in the process of
      *              being closed (previously, true was returned until the connection was fully closed). False is also
-     *              returned (with a warning) when the server is not running.
+     *              returned for an SSL connection whose SSL handshake hasn't been completed yet, and (with a warning)
+     *              when the server is not running.
      * @alias This method has an alias of \Swoole\Server::exist().
      * @see \Swoole\Server::exist()
      */
@@ -606,7 +616,8 @@ class Server
      * @return bool Returns true if the connection exists, or false if the connection does not exist or has been
      *              closed. Since Swoole 6.1.2, false is also returned while the connection is still in the process of
      *              being closed (previously, true was returned until the connection was fully closed). False is also
-     *              returned (with a warning) when the server is not running.
+     *              returned for an SSL connection whose SSL handshake hasn't been completed yet, and (with a warning)
+     *              when the server is not running.
      * @alias Alias of method \Swoole\Server::exists().
      * @see \Swoole\Server::exists()
      */
@@ -913,7 +924,7 @@ class Server
      * the onTask event callback has the same effect as calling this method.
      *
      * When the server runs with option \Swoole\Constant::OPTION_TASK_ENABLE_COROUTINE enabled, this method can't be
-     * used; use method \Swoole\Server\Task::finish() instead.
+     * used (calling it raises a fatal error); use method \Swoole\Server\Task::finish() instead.
      *
      * @param mixed $data Serializable data of the task result.
      * @return bool Returns true on success, or false on failure.
@@ -1311,11 +1322,13 @@ class Server
      *               - pipe_packet_msg_id: Internal counter of messages transferred between processes through pipes.
      *               - concurrency: Number of requests being processed at the moment.
      *               - session_round: Internal counter used to generate session IDs.
-     *               - min_fd: The smallest file descriptor among current active connections.
-     *               - max_fd: The largest file descriptor among current active connections. In SWOOLE_BASE mode, each
-     *               worker process keeps its own connections, so since Swoole 6.2.6 keys min_fd and max_fd report
-     *               the range of the current worker process's connections (before, all worker processes shared one
-     *               range, which could be wrong for any given worker process).
+     *               - min_fd: The lowest file descriptor in the range Swoole scans when walking through connections.
+     *               The range starts at a listening socket of the server, so this isn't necessarily the file
+     *               descriptor of an active connection.
+     *               - max_fd: The highest file descriptor in the range Swoole scans when walking through connections.
+     *               In SWOOLE_BASE mode, each worker process keeps its own connections, so since Swoole 6.2.6 keys
+     *               min_fd and max_fd report the range of the current worker process's connections (before, all
+     *               worker processes shared one range, which could be wrong for any given worker process).
      *               - coroutine_num: Number of active coroutines in the current process.
      *               - coroutine_peek_num: Peak number of coroutines in the current process.
      *               When called in a worker process, keys worker_request_count, worker_response_count,

@@ -387,14 +387,17 @@ class Response
      *
      * Unlike method \Swoole\Http\Response::close(), which drops the underlying connection right away, this method
      * performs the closing handshake the WebSocket protocol asks for: it tells the client why the connection is going
-     * away, and only then closes it. The connection is closed regardless of whether the close frame could be sent.
+     * away, and only then closes it. The connection is closed regardless of whether the close frame could be sent,
+     * except when $reason is too long (see below).
      *
      * This method works only on a WebSocket connection served by \Swoole\Coroutine\Http\Server; it fails with an
      * E_WARNING level error otherwise.
      *
      * @param int $code Close status code telling the client why the connection is being closed. Swoole defines the
      *                  status codes of the WebSocket protocol as SWOOLE_WEBSOCKET_CLOSE_* constants.
-     * @param string $reason A short, human-readable explanation of why the connection is being closed.
+     * @param string $reason A short, human-readable explanation of why the connection is being closed. It can't exceed
+     *                       125 bytes; for a longer reason, the method fails with a warning raised and FALSE
+     *                       returned, without sending a close frame or closing the connection.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., the connection is not a WebSocket connection,
      *              or the close frame could not be sent).
      * @see \Swoole\Http\Response::close()
