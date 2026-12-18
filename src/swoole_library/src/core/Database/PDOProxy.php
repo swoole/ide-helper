@@ -17,6 +17,20 @@ namespace Swoole\Database;
  * Pools restore the policy from PDOConfig::withRetryOnLostConnection() on every checkout.
  *
  * @method \PDO __getObject()
+ * @method bool beginTransaction()
+ * @method bool commit()
+ * @method ?string errorCode()
+ * @method array<int, mixed> errorInfo()
+ * @method int|false exec(string $statement)
+ * @method mixed getAttribute(int $attribute)
+ * @method list<string> getAvailableDrivers()
+ * @method bool inTransaction()
+ * @method string|false lastInsertId(?string $name = null)
+ * @method \PDOStatement|false prepare(string $query, array<int, mixed> $options = [])
+ * @method \PDOStatement|false query(string $query, ?int $fetchMode = null, ...mixed $fetchModeArgs)
+ * @method string|false quote(string $string, int $type = \PDO::PARAM_STR)
+ * @method bool rollBack()
+ * @method bool setAttribute(int $attribute, mixed $value)
  */
 class PDOProxy extends ObjectProxy
 {
