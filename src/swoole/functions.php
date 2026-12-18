@@ -288,6 +288,10 @@ function swoole_get_local_mac(): array
  * Swoole's own error codes (the SWOOLE_ERROR_* constants) always gets Swoole's error message, even when $error_type is
  * left as SWOOLE_STRERROR_SYSTEM.
  *
+ * Since Swoole 6.3.2, in native Windows builds (supported since 6.3.0), a Windows Sockets (Winsock) error code from
+ * 10004 to 10071 gets the matching Windows error message in the same way, instead of the generic system message,
+ * which doesn't know these codes.
+ *
  * @param int $errno Error code.
  * @param int $error_type Error type. There are four types of error messages:
  *                        - SWOOLE_STRERROR_SYSTEM: Generic system error message.
@@ -297,6 +301,7 @@ function swoole_get_local_mac(): array
  * @return string Return the error message corresponding to the error code.
  * @see swoole_last_error()
  * @see \Swoole\Server::getLastError()
+ * @see https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2 Winsock error codes
  */
 function swoole_strerror(int $errno, int $error_type = SWOOLE_STRERROR_SYSTEM): string
 {
@@ -390,9 +395,10 @@ function swoole_hashcode(string $data, int $type = 0): int|false
  * 3. method \Swoole\Coroutine\Http\Client::addFile(): when no content type is passed to the method, the MIME type of
  *    the file being uploaded is used as the content type of that part of the request.
  *
- * @param string $suffix The file name suffix, without a leading dot, e.g., "json". It has to be given in lower case:
- *                       lookups lowercase the suffix taken from the file name, so a suffix registered in upper case
- *                       is never matched.
+ * @param string $suffix The file name suffix, without a leading dot, e.g., "json". Since Swoole 6.3.2, it's
+ *                       case-insensitive: it's lowercased before being registered, the same way lookups lowercase
+ *                       the suffix taken from the file name. Before 6.3.2, it had to be given in lower case, since a
+ *                       suffix registered in upper case was never matched.
  * @param string $mime_type The MIME type of the suffix, e.g., "application/json".
  * @return bool Returns TRUE when the MIME type is added, FALSE when the suffix is registered already. Use function
  *              swoole_mime_type_set() instead to overwrite an existing entry.
@@ -409,7 +415,8 @@ function swoole_mime_type_add(string $suffix, string $mime_type): bool
 /**
  * Sets the MIME type of a file name suffix, overwriting the existing entry if there is one.
  *
- * @param string $suffix The file name suffix, without a leading dot, e.g., "json". It has to be given in lower case.
+ * @param string $suffix The file name suffix, without a leading dot, e.g., "json". Since Swoole 6.3.2, it's
+ *                       case-insensitive (before 6.3.2, it had to be given in lower case).
  * @param string $mime_type The MIME type of the suffix, e.g., "application/json".
  * @see swoole_mime_type_add() Description of the list of MIME types managed by the swoole_mime_type_*() functions.
  * @since 4.5.0
@@ -433,7 +440,8 @@ function swoole_mime_type_exists(string $filename): bool
 /**
  * Removes a file name suffix and its MIME type from the list.
  *
- * @param string $suffix The file name suffix, without a leading dot, e.g., "json". It has to be given in lower case.
+ * @param string $suffix The file name suffix, without a leading dot, e.g., "json". Since Swoole 6.3.2, it's
+ *                       case-insensitive (before 6.3.2, it had to be given in lower case to match a registered entry).
  * @return bool Returns TRUE on success, FALSE when the suffix is not on the list.
  * @see swoole_mime_type_add() Description of the list of MIME types managed by the swoole_mime_type_*() functions.
  * @since 4.5.0

@@ -9,13 +9,13 @@ declare(strict_types=1);
  * source code (it kept reporting 60103, the value from Swoole 6.1.3), and Swoole 6.1.5 corrected it straight to
  * 60105. Keep this in mind when comparing against SWOOLE_VERSION_ID to detect Swoole 6.1.4.
  *
- * @see https://github.com/swoole/swoole-src/blob/v6.3.1/include/swoole_version.h#L26
+ * @see https://github.com/swoole/swoole-src/blob/v6.3.2/include/swoole_version.h#L26
  */
-define('SWOOLE_VERSION', '6.3.1');
-define('SWOOLE_VERSION_ID', 60301);
+define('SWOOLE_VERSION', '6.3.2');
+define('SWOOLE_VERSION_ID', 60302);
 define('SWOOLE_MAJOR_VERSION', 6);
 define('SWOOLE_MINOR_VERSION', 3);
-define('SWOOLE_RELEASE_VERSION', 1);
+define('SWOOLE_RELEASE_VERSION', 2);
 define('SWOOLE_EXTRA_VERSION', '');
 
 /*
@@ -160,7 +160,7 @@ define('SWOOLE_STRERROR_SWOOLE', 9);
  * @see swoole_last_error()
  * @see swoole_strerror()
  * @see SWOOLE_STRERROR_SWOOLE
- * @see https://github.com/swoole/swoole-src/blob/v6.3.1/include/swoole_error.h#L23
+ * @see https://github.com/swoole/swoole-src/blob/v6.3.2/include/swoole_error.h#L23
  */
 // Common errors.
 define('SWOOLE_ERROR_MALLOC_FAIL', 501);
@@ -1464,7 +1464,9 @@ define('SWOOLE_TIMER_MIN_MS', 1);
 define('SWOOLE_TIMER_MIN_SEC', 0.001);
 /*
  * The maximum number of milliseconds that can be used for time-related operations (e.g., timeout, time intervals, etc)
- * in Swoole. It equals to the maximum signed long integer that the system can hold, and it varies among different systems.
+ * in Swoole. Since Swoole 6.3.2, it equals PHP_INT_MAX on every system. Before 6.3.2, it was the largest value of the C
+ * type "long", which is the same as PHP_INT_MAX except in native Windows builds of Swoole 6.3.0 and 6.3.1, where it was
+ * 2147483647 (about 24.8 days).
  */
 define('SWOOLE_TIMER_MAX_MS', 9223372036854775807);
 /*

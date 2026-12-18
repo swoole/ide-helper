@@ -34,7 +34,9 @@ class Request
      * Header names are converted to lowercase when sent. Entries whose name starts with ":" (pseudo-headers, which
      * Swoole builds from the other properties) or whose value is NULL are skipped. A "host" header is sent as the
      * ":authority" pseudo-header; without one, the host the client connected to is used (followed by ":" and the port
-     * when that isn't 80 for plain connections or 443 for SSL/TLS ones).
+     * when that isn't 80 for plain connections or 443 for SSL/TLS ones). Since Swoole 6.3.2, a client connected over
+     * a Unix domain socket uses "localhost" in that case, since a socket path isn't a valid host name; before 6.3.2,
+     * it used the socket path the same way as a host name.
      */
     public ?array $headers = null;
 

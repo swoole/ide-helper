@@ -34,6 +34,12 @@ class Response
      * the error code, and property $statusCode set to SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET. From Swoole 4.4.0 to
      * 6.3.0, this property was never updated by Swoole, and such a stream was discarded quietly with no response handed
      * back at all.
+     *
+     * Since Swoole 6.3.2, the same happens when the client itself resets a stream because the server broke the HTTP/2
+     * protocol on it: e.g., the response body is longer or shorter than its "content-length" header says, the response
+     * headers are malformed, or the server sends an invalid WINDOW_UPDATE frame for the stream. This property is then
+     * set to SWOOLE_HTTP2_ERROR_PROTOCOL_ERROR (or SWOOLE_HTTP2_ERROR_FLOW_CONTROL_ERROR for a window that would grow
+     * too large). Before 6.3.2, a body not matching "content-length" was accepted as is.
      */
     public int $errCode = 0;
 
@@ -41,7 +47,8 @@ class Response
      * HTTP status code of the response (e.g., 200), taken from the ":status" pseudo-header sent by the server. It
      * stays 0 when no response headers have been received yet (e.g., on an individual piece of a streamed response
      * that carries body data only). Since Swoole 6.3.1, it's SWOOLE_HTTP_CLIENT_ESTATUS_SERVER_RESET (-3) when the
-     * server terminated the stream before the response was complete (see property $errCode).
+     * server terminated the stream before the response was complete, and since Swoole 6.3.2, also when the client
+     * reset the stream because of a protocol error in the response (see property $errCode).
      *
      * @see \Swoole\Http2\Response::$errCode
      */

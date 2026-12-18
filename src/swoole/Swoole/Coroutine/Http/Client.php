@@ -427,6 +427,7 @@ class Client
      * @return bool Return TRUE on success; return FALSE when the file doesn't exist or is empty, or when the
      *              offset/length given exceeds the size of the file. Since Swoole 6.3.0, a negative offset or length
      *              makes this method emit a warning and return FALSE; before 6.3.0, it was treated as 0.
+     * @throws \ValueError Since Swoole 6.3.2, when $path contains a NUL byte ("\0").
      * @see \Swoole\Coroutine\Http\Client::$uploadFiles
      * @see \Swoole\Coroutine\Http\Client::addData()
      */
@@ -551,6 +552,7 @@ class Client
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason. Since Swoole 6.3.0, a negative offset makes this method emit a
      *              warning and return FALSE without sending the request.
+     * @throws \ValueError Since Swoole 6.3.2, when $file contains a NUL byte ("\0").
      * @see \Swoole\Coroutine\Http\Client::$downloadFile
      * @see \Swoole\Coroutine\Http\Client::$downloadOffset
      */
@@ -696,11 +698,18 @@ class Client
      *
      * Since Swoole 6.2.7, a compressed WebSocket message that would grow larger than setting "package_max_length" once
      * decompressed is rejected: FALSE is returned, with function swoole_last_error() reporting
-     * SWOOLE_ERROR_PROTOCOL_ERROR and a warning written to Swoole's log. The connection stays open.
+     * SWOOLE_ERROR_PROTOCOL_ERROR and a warning written to Swoole's log.
      *
      * Since Swoole 6.3.0, a WebSocket message sent in several frames whose combined size is larger than setting
      * "package_max_length" is rejected too: FALSE is returned, with function swoole_last_error() reporting
-     * SWOOLE_ERROR_PACKAGE_LENGTH_TOO_LARGE. The connection stays open in this case as well.
+     * SWOOLE_ERROR_PACKAGE_LENGTH_TOO_LARGE.
+     *
+     * Since Swoole 6.3.2, a frame that sets a reserved header bit the connection didn't agree on is rejected as well
+     * (FALSE is returned, with function swoole_last_error() reporting SWOOLE_ERROR_PROTOCOL_ERROR): the bit marking a
+     * compressed message is accepted only on the first frame of a text or binary message, and only when the server
+     * agreed to compression ("permessage-deflate") while upgrading the connection. Also since 6.3.2, this kind of
+     * rejection (any malformed frame or message, including the two cases above) closes the connection, so that no later
+     * frame is processed; from Swoole 6.2.7 to 6.3.1, the connection stayed open.
      *
      * The return type of this method changed in Swoole 6.1.0:
      *   - before: public function recv(float $timeout = 0): Frame|bool

@@ -50,6 +50,11 @@ class Socket
     /**
      * Error code of the last failed operation on the socket; 0 when the last operation succeeded.
      *
+     * In native Windows builds of Swoole (supported since 6.3.0), when PHP's sockets extension is loaded too, a few
+     * errors are reported with the Windows error numbers that extension uses for its SOCKET_E* constants, so this
+     * property can be compared with those constants: SOCKET_EINVAL, SOCKET_EBADF, SOCKET_ENOTCONN, SOCKET_ETIMEDOUT,
+     * and, since Swoole 6.3.2, SOCKET_ECONNREFUSED. Other errors keep Swoole's own error numbers.
+     *
      * @see \Swoole\Coroutine\Socket::$errMsg
      */
     public int $errCode = 0;

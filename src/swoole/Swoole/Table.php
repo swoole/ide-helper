@@ -27,9 +27,11 @@ namespace Swoole;
  *     \Swoole\Thread\Map, \Swoole\Thread\ArrayList, or \Swoole\Thread\Queue instead.
  *
  * Notes:
- *    - Don't delete rows while traversing a table. Deleting the row held in a main slot that has a hash conflict list
- *      moves the first row of that list into the main slot and frees the memory the moved row used to occupy, which
- *      in turn makes the traversal skip rows or return outdated data.
+ *    - Since Swoole 6.3.2, deleting the row a traversal is currently on (e.g., the key of the current foreach loop
+ *      iteration) is safe: the traversal goes on with the next row. Deleting several rows of the same hash conflict
+ *      list between two steps of a traversal can still make it skip rows, though. Before 6.3.2, deleting any row of a
+ *      hash conflict list while traversing the table could make the traversal skip rows or return outdated data,
+ *      since deleting a row moves the rows after it in the list one position forward.
  *
  * History Changes:
  *
@@ -416,9 +418,10 @@ class Table implements \Iterator, \Countable
      * Row level locking is in effect automatically when using this method, thus there is no need to use locks here
      * manually. Same for method \Swoole\Table::set() and \Swoole\Table::get().
      *
-     * Don't call this method while traversing the table: deleting the row held in a main slot that has a hash conflict
-     * list moves the first row of that list into the main slot and frees the memory the moved row used to occupy,
-     * which in turn makes the traversal skip rows or return outdated data.
+     * Since Swoole 6.3.2, it's safe to call this method on the row a traversal of the table is currently on: the
+     * traversal goes on with the next row. Deleting several rows of the same hash conflict list between two steps of a
+     * traversal can still make it skip rows. Before 6.3.2, deleting any row of a hash conflict list while traversing the
+     * table could make the traversal skip rows or return outdated data.
      *
      * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @return bool Returns TRUE on success, FALSE if the key doesn't exist.
@@ -434,8 +437,8 @@ class Table implements \Iterator, \Countable
     /**
      * Delete a row from the table.
      *
-     * This method is an alias of method \Swoole\Table::del(); please check that method for details, including a
-     * warning about deleting rows while traversing the table.
+     * This method is an alias of method \Swoole\Table::del(); please check that method for details, including what
+     * happens when rows are deleted while traversing the table.
      *
      * @param string $key The key of the row (1 to 63 bytes; see method \Swoole\Table::set()).
      * @return bool Returns TRUE on success, FALSE if the key doesn't exist.
@@ -616,7 +619,10 @@ class Table implements \Iterator, \Countable
      *   - num: number of rows currently stored in the table (the same value as returned by method
      *     \Swoole\Table::count()).
      *   - conflict_count: number of times a new row had to be appended to a conflict list because its key was hashed
-     *     to an occupied slot.
+     *     to an occupied slot. Since Swoole 6.3.2, a row is counted only once it's actually appended: an attempt that
+     *     fails because the memory reserved for hash conflicts is used up isn't counted, and doesn't raise
+     *     conflict_max_level either. Before 6.3.2, such failed attempts made by methods \Swoole\Table::set(),
+     *     \Swoole\Table::incr(), and \Swoole\Table::decr() were counted.
      *   - conflict_max_level: high water mark of the hash conflict depth, i.e., the highest number of rows ever
      *     chained after a main slot. The value is only ever raised while rows are inserted; deleting rows doesn't
      *     lower it.

@@ -42,6 +42,10 @@ namespace Swoole\Http;
  *   - Over HTTP/2, request headers that span several frames (a HEADERS frame followed by CONTINUATION frames) are
  *     accepted; before 6.2.5, CONTINUATION frames weren't supported, so such a request was never dispatched.
  *
+ * Since Swoole 6.3.2, an HTTP/2 request whose body length doesn't match its "content-length" header, or that carries
+ * conflicting "content-length" headers, is refused with its stream reset (error code PROTOCOL_ERROR) instead of being
+ * passed to the "request" callback.
+ *
  * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
  *
  * @see \Swoole\Server

@@ -597,7 +597,10 @@ class Coroutine
     /**
      * Lookup the IPv4/IPv6 address corresponding to a given Internet host name.
      *
-     * @param string $domain_name The domain name to be resolved.
+     * @param string $domain_name The domain name to be resolved. Since Swoole 6.3.2, a name ending with a single dot
+     *                            (a fully qualified name such as "example.com.") is resolved the same as the name
+     *                            without the dot when Swoole is built without c-ares (in Swoole 6.3.0 and 6.3.1, such
+     *                            a name failed as an invalid domain name in that case).
      * @param float $timeout The timeout for domain resolving (in seconds). No timeout if $timeout is no greater than 0.0.
      * @param int $type The type of address to resolve. Should be either AF_INET or AF_INET6. Before Swoole 4.7.0, only AF_INET is supported.
      * @return string|false returns the resolved IP address on success, or false on failure.

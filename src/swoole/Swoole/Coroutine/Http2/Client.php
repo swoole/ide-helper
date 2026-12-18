@@ -230,7 +230,9 @@ class Client
      *                   SWOOLE_ERROR_HTTP2_TOO_MANY_STREAMS in this case. Wait for a response with method recv()
      *                   before sending another request.
      *                   - Since Swoole 6.3.1, the server has sent a GOAWAY frame without an error, announcing that it
-     *                   won't accept new requests on this connection (see method recv()).
+     *                   won't accept new requests on this connection (see method recv()). Since Swoole 6.3.2,
+     *                   property $errCode is set to SWOOLE_ERROR_SESSION_CLOSING in this case; before 6.3.2, the
+     *                   properties were left unchanged.
      * @throws Client\Exception Since Swoole 6.3.0, when a cookie of the request has a "name=value" pair longer than
      *                          4096 bytes, or when the compressed headers of the request are larger than the
      *                          biggest frame the server accepts (16384 bytes, unless the server advertises a larger
@@ -287,6 +289,18 @@ class Client
      * SWOOLE_HTTP2_ERROR_REFUSED_STREAM, is returned for each request the server won't process, new requests are
      * refused, and the connection is closed once the remaining responses are complete, or when the read timeout
      * (60 seconds at most) runs out first. Before 6.3.1, every GOAWAY frame closed the connection at once.
+     *
+     * Since Swoole 6.3.2, a response that breaks the HTTP/2 rules for its own stream makes the client cancel only that
+     * stream (by sending an RST_STREAM frame to the server) and return a Response object for it, like the one described
+     * above, with property $errCode set to SWOOLE_HTTP2_ERROR_PROTOCOL_ERROR. That's the case when the response
+     * headers are malformed or out of order (e.g., an invalid ":status" pseudo-header), or when the body doesn't match
+     * the response: a body longer or shorter than its "Content-Length" header says, or any body at all for a response
+     * that can't have one (to a HEAD request, or with status code 1xx, 204, or 304). The same happens when the server
+     * sends a WINDOW_UPDATE frame for the stream with an increment of 0 (property $errCode is set to
+     * SWOOLE_HTTP2_ERROR_PROTOCOL_ERROR) or with an increment that makes the stream's window exceed the maximum the
+     * HTTP/2 protocol allows (SWOOLE_HTTP2_ERROR_FLOW_CONTROL_ERROR). Before 6.3.2, the body length wasn't checked, an
+     * invalid ":status" pseudo-header closed the whole connection, and a stream with such a WINDOW_UPDATE frame was
+     * canceled without a response being handed back for it.
      *
      * @param float $timeout The maximum time to wait for a response (in seconds).
      *                       - > 0: The timeout value in seconds.

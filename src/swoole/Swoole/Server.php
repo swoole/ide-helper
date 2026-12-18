@@ -468,8 +468,8 @@ class Server
      * @return bool Returns true on success, or false on failure.
      * @see \Swoole\Server\Port::on()
      * @see \Swoole\Server::getCallback()
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.1/ext-src/swoole_server.cc#L53
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.1/ext-src/swoole_server_port.cc#L33
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.2/ext-src/swoole_server.cc#L54
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.2/ext-src/swoole_server_port.cc#L34
      */
     public function on(string $event_name, callable $callback): bool
     {
@@ -880,14 +880,21 @@ class Server
      * unserialized (a warning is emitted) gets false in the returned array as soon as that result arrives; before
      * 6.3.1, it was treated as unfinished until the timeout was exceeded.
      *
+     * When this method is called outside of a coroutine, the task workers save the results in a temporary file. Since
+     * Swoole 6.3.2, if a task worker fails to write a result to that file (e.g., because the disk is full), this method
+     * stops waiting and returns false, with function swoole_last_error() returning the error code of the failed write.
+     * Before 6.3.2, the task worker only raised a warning, and this method went on with whatever had been written to
+     * the file.
+     *
      * @param mixed[] $tasks List of tasks to be dispatched. Maximum number of tasks: 1023 (with more tasks, a warning is
      *                       raised and false is returned). Must not be empty.
      * @param float $timeout The maximum waiting time (in seconds) for the task results. Tasks still unfinished when it
      *                       is exceeded get false in the returned array, and their results are discarded once they
      *                       arrive.
      * @return mixed[]|false Return an array of task results, keyed like the $tasks array, or false on failure (e.g., the
-     *                       $tasks array is empty or has too many tasks, or none of the tasks could be dispatched). For
-     *                       details, please check the pseudocode included in this method.
+     *                       $tasks array is empty or has too many tasks, none of the tasks could be dispatched, or, since
+     *                       Swoole 6.3.2 and outside of a coroutine, a task result couldn't be saved). For details, please
+     *                       check the pseudocode included in this method.
      * @see \Swoole\Server::taskCo()
      * @see \Swoole\Server::taskwait()
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
@@ -1113,7 +1120,7 @@ class Server
      * @see \Swoole\Server::protect()
      * @see \Swoole\Constant::OPTION_HEARTBEAT_IDLE_TIME
      * @see \Swoole\Constant::OPTION_HEARTBEAT_CHECK_INTERVAL
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.1/ext-src/swoole_server.cc#L3440 The actual default value of parameter $ifCloseConnection
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.2/ext-src/swoole_server.cc#L3400 The actual default value of parameter $ifCloseConnection
      */
     public function heartbeat(bool $ifCloseConnection = false): array|false
     {
@@ -1151,7 +1158,9 @@ class Server
      *   - websocket_status: Status of the WebSocket connection (one of the SWOOLE_WEBSOCKET_STATUS_* constants).
      *     Optional; included only when the WebSocket protocol is enabled on the port the connection is on.
      *   - ssl_client_cert: The client-side SSL certificate in PEM format. Optional; included only when the client sends
-     *     one, and only in the process where the certificate was received.
+     *     one and option \Swoole\Constant::OPTION_SSL_CLIENT_CERT_FILE is set on the port. Since Swoole 6.3.2, it's
+     *     included in every event worker process; before 6.3.2, it was included only in the event worker process that
+     *     received the connection's connect event (the one where the onConnect callback runs).
      *
      * @param int $fd Session ID of the connection.
      * @param int $reactor_id This parameter is accepted for backward compatibility only; it is not used at all.

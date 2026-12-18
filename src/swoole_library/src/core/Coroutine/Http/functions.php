@@ -96,7 +96,7 @@ function request_with_curl(
         throw new Exception('failed to curl_init');
     }
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
     $responseHeaderLines = [];
     curl_setopt($ch, CURLOPT_HEADERFUNCTION, static function ($ch, string $header) use (&$responseHeaderLines): int {
         $responseHeaderLines[] = $header;

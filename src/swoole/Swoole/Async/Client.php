@@ -16,7 +16,8 @@ namespace Swoole\Async;
  * Before Swoole 6.0.0, this class was provided by the separate ext-async extension; it has been part of Swoole
  * itself since 6.0.0.
  *
- * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
+ * In native Windows builds of Swoole (supported since 6.3.0), this class is available since Swoole 6.3.2; Swoole 6.3.0
+ * and 6.3.1 didn't register it there.
  *
  * @not-serializable Objects of this class cannot be serialized.
  * @since 6.0.0
@@ -243,6 +244,12 @@ class Client extends \Swoole\Client
 
     /**
      * Close the connection, causing the "close" event callback registered via method on() to fire.
+     *
+     * When the connection is still being established (method connect() was called, but the "connect" event hasn't
+     * fired yet), this method cancels the attempt instead: no "connect", "error", or "close" event callback fires
+     * afterward, and TRUE is returned. Since Swoole 6.3.2, the client also releases what it held for that attempt
+     * right away, and property $sock is set to -1; before 6.3.2, none of it was ever released, so the client object
+     * itself was never destroyed either.
      *
      * Unlike in the parent class, the $force parameter has no effect here: it's accepted only for signature
      * compatibility, and the connection is always actually closed (asynchronous clients don't support persistent

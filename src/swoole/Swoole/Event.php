@@ -19,6 +19,10 @@ class Event
      *
      * The event loop of the process is created implicitly when this method is called, if it doesn't exist yet.
      *
+     * Since Swoole 6.3.2, passing a value that isn't callable (and isn't null) as $read_callback or $write_callback
+     * makes this method throw a \Swoole\Exception without adding $fd to the event loop, even when $events doesn't need
+     * that callback. Before 6.3.2, the exception was thrown too, but $fd could still be added.
+     *
      * @param mixed $fd The descriptor to watch: an int file descriptor, a stream resource, or an object of class
      *                  \Swoole\Coroutine\Socket, \Swoole\Client, or \Swoole\Process (in which case the pipe of
      *                  the process is watched). When Swoole is compiled with sockets extension support (the
