@@ -68,8 +68,8 @@ Never open or trust any `.stub.php` file anywhere in this clone (e.g. under `ext
 # Step 1: build (or resume) a progress-tracked checklist
 
 Given the scope here — 60+ class files (run `find src/swoole/Swoole -name '*.php' | wc -l` for the exact, current
-count; don't trust a remembered number, since new classes get added over time) plus `constants.php` (~900 lines) and
-`functions.php` (~935 lines) — don't attempt this in one uninterrupted pass with no record of where you are.
+count; don't trust a remembered number, since new classes get added over time) plus `constants.php` and
+`functions.php` (each well over a thousand lines) — don't attempt this in one uninterrupted pass with no record of where you are.
 Maintain a plain-text progress file at `temp/deep-review-progress.md` in this repo's working tree (`temp/` is
 gitignored — it's a scratch tracking file, never something to commit): one line per file/symbol-group, marked `[ ]`
 pending, `[~]` in progress, or `[x]` done with a one-line note (date/commit or a short "clean" / "fixed N issues"
