@@ -674,6 +674,9 @@ class Process
      * whole process when another thread ended, or when a user process of a server running in SWOOLE_THREAD mode
      * started.
      *
+     * In a build with thread support (see \Swoole\Thread), only the main thread can register or remove handlers:
+     * calling the method from any other thread does nothing and returns true.
+     *
      * @param int $signal_no The signal number, e.g., SIGTERM, SIGUSR1, or SIGCHLD.
      * @param callable|int|null $callback The callback function, called with the signal number as its only argument
      *                                    when the signal arrives. When null is passed, the handler registered before
@@ -682,8 +685,9 @@ class Process
      *                                    still be registered for the signal afterwards, but passing null right after
      *                                    SIG_IGN fails, since there is no callback to remove.
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the
-     *              signal number is invalid, when the signal is already handled internally by Swoole itself, or when
-     *              null is passed but no handler has been registered for the signal.
+     *              signal number is invalid, when the signal is already handled internally by Swoole itself, when
+     *              null is passed but no handler has been registered for the signal, or when $callback is neither
+     *              callable, null, nor constant SIG_IGN.
      * @see \Swoole\Process::alarm()
      * @see \Swoole\Process::wait()
      * @see \Swoole\Process::kill()

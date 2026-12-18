@@ -259,7 +259,8 @@ class Client
      *
      * This method is for UDP-type sockets only.
      *
-     * @param int $length Maximum number of bytes to receive.
+     * @param int $length Maximum number of bytes to receive. It must be greater than 0; otherwise FALSE is returned
+     *                    (without a warning).
      * @param mixed &$address Variable to be filled with the IP address of the sending host.
      * @param mixed &$port Variable to be filled with the port of the sending host.
      * @return string|false The data received, or FALSE on error (with properties $errCode and $errMsg updated

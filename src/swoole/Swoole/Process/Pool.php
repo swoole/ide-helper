@@ -84,7 +84,8 @@ class Pool
      * A process pool can be created in PHP CLI mode only, and at most one process pool can be created in a process. It
      * can't be created when a \Swoole\Server object exists. An \Error is thrown out when any of these rules is broken.
      * Since Swoole 6.1.11, the constructor can only be called once per object as well; calling it a second time throws
-     * an \Error.
+     * an \Error. In a build with thread support (see \Swoole\Thread), a process pool can be created in the main thread
+     * only; since Swoole 6.0.1, a \Swoole\Exception is thrown out when it's created in any other thread.
      *
      * Coroutine support doesn't have to be enabled when creating the process pool. It can be enabled later by calling
      * method \Swoole\Process\Pool::set([\Swoole\Constant::OPTION_ENABLE_COROUTINE => true]).
@@ -119,6 +120,12 @@ class Pool
      *                               \Swoole\Timer in such a worker process still fire (due timers are run in between
      *                               messages), while before Swoole 6.1.12 they were attached to an event loop the
      *                               worker process never ran, so they never fired.
+     * @throws \Error When any of the rules on where and how often a process pool can be created is broken, or when
+     *                coroutine support is enabled with an IPC mode other than SWOOLE_IPC_NONE and SWOOLE_IPC_UNIXSOCK.
+     * @throws \Swoole\Exception When $worker_num isn't greater than 0, when $msgqueue_key is out of range (since Swoole
+     *                           6.1.11), when the pool is created outside the main thread in a build with thread support
+     *                           (since Swoole 6.0.1), or when the pool fails to be created (e.g., since Swoole 6.1.3,
+     *                           IPC mode SWOOLE_IPC_MSGQUEUE on a system without System V message queues).
      * @see \Swoole\Process\Pool::set()
      * @see \Swoole\Process\Pool::on()
      */

@@ -236,7 +236,8 @@ class System
      * @return int|false Returns the signal number received on success. Returns FALSE on failure, e.g., when none of
      *                   the given signals arrives within the given timeout; a warning is raised as well when a
      *                   signal listener has already been registered elsewhere (e.g., through method
-     *                   \Swoole\Process::signal()), or when an invalid signal number is in the list.
+     *                   \Swoole\Process::signal()), or when an invalid signal number is in the list (SIGCHLD is
+     *                   always rejected as invalid).
      * @alias This method has an alias of \Swoole\Coroutine::waitSignal().
      * @see \Swoole\Coroutine::waitSignal()
      * @since 4.5.0

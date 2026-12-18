@@ -207,6 +207,9 @@ final class Map implements \ArrayAccess, \Countable
      * when the map holds values that can't be compared this way (e.g., arrays, objects, or booleans next to numbers
      * or strings), an \Error ("Unsupported operand types") is thrown.
      *
+     * Comparing NULL with a string goes wrong, so sorting a map that holds both NULL and strings can crash the
+     * process.
+     *
      * @since 6.0.1
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
      */
