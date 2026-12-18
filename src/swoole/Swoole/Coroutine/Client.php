@@ -74,6 +74,11 @@ class Client
      * The value is a C error number (errno) or a Swoole error code; it can be turned into a human-readable message
      * with function swoole_strerror().
      *
+     * On Windows, when PHP's sockets extension is loaded too, a few common socket errors (invalid argument, bad file
+     * descriptor, not connected, timed out, and, since Swoole 6.3.2, connection refused) are reported with their
+     * Winsock codes instead, so that they can be compared with the extension's SOCKET_E* constants (e.g.,
+     * SOCKET_ETIMEDOUT).
+     *
      * @see \swoole_strerror()
      */
     public int $errCode = 0;
@@ -266,7 +271,8 @@ class Client
      *
      * This method is for UDP-type sockets only.
      *
-     * @param int $length Maximum number of bytes to receive.
+     * @param int $length Maximum number of bytes to receive. It must be greater than 0; otherwise FALSE is returned
+     *                    (without a warning).
      * @param mixed &$address Variable to be filled with the IP address of the sending host.
      * @param mixed &$port Variable to be filled with the port of the sending host.
      * @return string|false The data received, or FALSE on error (with properties $errCode and $errMsg updated

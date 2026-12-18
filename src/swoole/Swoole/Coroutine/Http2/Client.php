@@ -101,7 +101,7 @@ class Client
      *
      * This property is only set when a GOAWAY frame is received from the server.
      *
-     * @since 5.1.8 This property was accessible as a dynamic property in versions prior to Swoole 5.1.8, but it has been explicitly declared as of Swoole 5.1.8.
+     * @since 5.1.8 This property was accessible as a dynamic property in versions prior to Swoole 5.1.8, and it has been explicitly declared since Swoole 5.1.8.
      */
     public int $serverLastStreamId = 0;
 
@@ -274,8 +274,8 @@ class Client
     /**
      * Receive a response from the server.
      *
-     * Frames that don't complete a response (SETTINGS, PING, WINDOW_UPDATE, PUSH_PROMISE, and frames belonging to an
-     * unknown or already closed stream) are handled internally and don't make this method return; the method keeps
+     * Frames that don't complete a response (SETTINGS, PING, WINDOW_UPDATE, PUSH_PROMISE, and frames belonging to a
+     * stream that has already been closed) are handled internally and don't make this method return; the method keeps
      * waiting for the next frame instead.
      *
      * Since Swoole 6.3.1, when the server terminates a stream with an RST_STREAM frame before its response is complete,
@@ -327,6 +327,17 @@ class Client
      *                        - Since Swoole 6.3.0, a SETTINGS frame announcing a maximum frame size outside the range
      *                        the HTTP/2 protocol allows (16384 to 16777215 bytes). The connection gets closed, with
      *                        property $errCode set to SWOOLE_HTTP2_ERROR_PROTOCOL_ERROR.
+     *                        - Since Swoole 6.3.0, a frame that breaks the framing rules of the HTTP/2 protocol, e.g.,
+     *                        a HEADERS frame with invalid padding, a header block interrupted by another frame before
+     *                        its CONTINUATION frames are complete, or a DATA frame carrying more data than the client
+     *                        allowed for the stream. Since Swoole 6.3.1, more such violations are caught, e.g., a
+     *                        GOAWAY frame sent on a stream other than stream 0, a DATA or HEADERS frame on a stream the
+     *                        client never opened, a PUSH_PROMISE frame the client didn't allow, a header block that
+     *                        can't be decoded, or more data than the client allowed for the whole connection; for many
+     *                        of them, the client first sends the server a GOAWAY frame naming the error. The connection
+     *                        gets closed, with property $errCode set to the matching SWOOLE_HTTP2_ERROR_* code (e.g.,
+     *                        SWOOLE_HTTP2_ERROR_PROTOCOL_ERROR, SWOOLE_HTTP2_ERROR_FRAME_SIZE_ERROR,
+     *                        SWOOLE_HTTP2_ERROR_FLOW_CONTROL_ERROR, or SWOOLE_HTTP2_ERROR_COMPRESSION_ERROR).
      *                        - A received frame can't be handled, e.g., when sending back a SETTINGS/PING
      *                        acknowledgement or a WINDOW_UPDATE frame fails, or when the payload of a gzip-compressed
      *                        DATA frame can't be decompressed.
@@ -360,7 +371,10 @@ class Client
      *
      * @param int $error_code An HTTP2 error code that contains the reason for closing the connection. HTTP2 error codes are defined as SWOOLE_HTTP2_ERROR_* constants.
      * @param string $debug_data Additional debug data to send to the remote peer.
-     * @return bool TRUE on success or FALSE on failure.
+     * @return bool TRUE on success; FALSE when the client isn't connected, when sending the frame fails, or (since
+     *              Swoole 6.3.0) when $debug_data doesn't fit in a single frame the server accepts (i.e., it's longer
+     *              than 16376 bytes, unless the server advertises a larger frame size), in which case a warning is
+     *              raised and nothing is sent.
      * @see \Swoole\Http\Response::goaway()
      */
     public function goaway(int $error_code = SWOOLE_HTTP2_ERROR_NO_ERROR, string $debug_data = ''): bool

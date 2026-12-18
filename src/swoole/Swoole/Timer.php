@@ -177,7 +177,11 @@ class Timer
     /**
      * Clear all timers set in current process.
      *
-     * @return bool Returns true on success, false on failure.
+     * Only timers created in PHP (via methods \Swoole\Timer::tick() and \Swoole\Timer::after()) are cleared; timers
+     * created internally by Swoole itself are left alone.
+     *
+     * @return bool Returns true on success, or false when no timer has ever been added in the current process (or
+     *              thread), i.e., the timer scheduler is not initialized.
      * @alias This method has an alias function \swoole_timer_clear_all().
      * @see \swoole_timer_clear_all()
      * @since 4.4.0

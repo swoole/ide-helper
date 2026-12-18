@@ -41,7 +41,7 @@ class PipeMessage
      *
      * This value is identical to property $this->source_worker_id. Both properties are retained for backward compatibility.
      *
-     * @since 6.0.0 This property was accessible as a dynamic property in versions prior to Swoole 6.0.0, but it has been explicitly declared as of Swoole 6.0.0.
+     * @since 6.0.0 This property was accessible as a dynamic property in versions prior to Swoole 6.0.0, and it has been explicitly declared since Swoole 6.0.0.
      * @see PipeMessage::$source_worker_id
      */
     public int $worker_id = 0;

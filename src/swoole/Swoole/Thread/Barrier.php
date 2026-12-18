@@ -37,12 +37,13 @@ final class Barrier
      *
      * Once all threads have called this method, the barrier is lifted, and all waiting threads proceed.
      *
-     * Whether the same barrier can be used for more than one round depends on the platform:
-     *   - Where POSIX thread barriers are available (e.g., Linux), the barrier resets itself once it's lifted, so the
-     *     same object can be used again for the next round of threads.
-     *   - Elsewhere (e.g., macOS, FreeBSD/OpenBSD/NetBSD, and Windows), Swoole uses its own fallback, which checks the
-     *     barrier about every 10 milliseconds and works for a single round only: once the barrier has been lifted, any
-     *     later call to this method blocks forever. Create a new barrier for each round there.
+     * The barrier resets itself once it's lifted, so the same object can be used again for the next round of threads.
+     * Where POSIX thread barriers are available (e.g., Linux), this method is based on them. Elsewhere (e.g., macOS,
+     * FreeBSD/OpenBSD/NetBSD, and Windows), Swoole uses its own fallback, which checks the barrier about every 10
+     * milliseconds.
+     *
+     * Before Swoole 6.3.1, that fallback worked for a single round only: once the barrier had been lifted, any later
+     * call to this method blocked forever, so a new barrier had to be created for each round there.
      *
      * @see https://man7.org/linux/man-pages/man3/pthread_barrier_wait.3p.html pthread_barrier_wait(3p), which this
      *      method is based on where it's available.

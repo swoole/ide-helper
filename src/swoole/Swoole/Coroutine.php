@@ -308,9 +308,23 @@ class Coroutine
      *
      * @return array Returns an array with the following fields in it:
      *               - event_num: Number of events being watched by the event loop.
-     *               - signal_listener_num: Number of signal listeners.
+     *               - signal_listener_num: Number of signal listeners. Not present in native Windows builds of Swoole,
+     *               which Swoole supports since 6.3.0.
      *               - aio_task_num: Number of pending tasks in the thread pool that handles file I/O and blocking operations.
      *               - aio_worker_num: Number of worker threads in that thread pool.
+     *               - aio_idle_worker_num: Since Swoole 6.3.0, number of worker threads in that thread pool that are
+     *               idle, waiting for a task.
+     *               - aio_pending_release_worker_num: Since Swoole 6.3.0, number of worker threads (0 or 1) currently
+     *               being shut down because they stayed idle for too long.
+     *               - aio_peak_worker_num: Since Swoole 6.3.0, the highest number of worker threads the thread pool
+     *               has had at the same time.
+     *               - aio_created_worker_num: Since Swoole 6.3.0, total number of worker threads created so far.
+     *               - aio_released_worker_num: Since Swoole 6.3.0, total number of worker threads shut down so far
+     *               because they stayed idle for too long.
+     *               - aio_scale_up_count: Since Swoole 6.3.0, number of times the thread pool added worker threads
+     *               because tasks were piling up in the queue.
+     *               - aio_scale_down_count: Since Swoole 6.3.0, number of times the thread pool shut down an idle
+     *               worker thread.
      *               - aio_queue_size: Size of the task queue of that thread pool.
      *               - c_stack_size: Size of the C stack allocated for each coroutine (in bytes).
      *               - coroutine_num: Number of active coroutines.
@@ -323,6 +337,11 @@ class Coroutine
      *               whole-number percentage from 0 to 100. Same availability as iouring_task_num.
      *               - iouring_waiting_task_num: Since Swoole 6.2.0, number of tasks waiting for room in the io_uring
      *               submission queue because it's currently full. Same availability as iouring_task_num.
+     *               - iocp_task_num: Since Swoole 6.3.0, number of in-flight tasks of the Windows I/O completion port
+     *               on the current thread. Present only in native Windows builds of Swoole.
+     *               - iocp_blocking_task_num: Since Swoole 6.3.0, number of those tasks that keep the event loop from
+     *               exiting until they finish.
+     *               Present only in native Windows builds of Swoole.
      */
     public static function stats(): array
     {
@@ -602,6 +621,8 @@ class Coroutine
      *                            without the dot when Swoole is built without c-ares (in Swoole 6.3.0 and 6.3.1, such
      *                            a name failed as an invalid domain name in that case).
      * @param float $timeout The timeout for domain resolving (in seconds). No timeout if $timeout is no greater than 0.0.
+     *                       When omitted, the value of runtime option "socket_dns_timeout" (60 seconds by default) is
+     *                       used.
      * @param int $type The type of address to resolve. Should be either AF_INET or AF_INET6. Before Swoole 4.7.0, only AF_INET is supported.
      * @return string|false returns the resolved IP address on success, or false on failure.
      *                      Runtime option \Swoole\Constant::OPTION_DNS_LOOKUP_RANDOM determines which address to return
@@ -614,10 +635,10 @@ class Coroutine
      *                      Before 6.3.0, the cache was keyed by the domain name only, so an address cached by an
      *                      AF_INET lookup was also returned for an AF_INET6 lookup of the same domain name (and vice
      *                      versa) until it expired.
-     *                      When failed, function swoole_last_error() can be used to get the error code. Here are some
-     *                      common errors:
-     *                      - SWOOLE_ERROR_DNSLOOKUP_RESOLVE_FAILED: The domain name can not be resolved.
-     *                      - SWOOLE_ERROR_DNSLOOKUP_RESOLVE_TIMEOUT: Can't resolve the domain name within the given timeout.
+     *                      When the lookup fails, function swoole_last_error() returns
+     *                      SWOOLE_ERROR_DNSLOOKUP_RESOLVE_FAILED, whatever the cause (including when the domain name
+     *                      can't be resolved within the given timeout). An empty domain name makes the method raise a
+     *                      warning and return FALSE without a lookup.
      * @see \Swoole\Constant::OPTION_DNS_LOOKUP_RANDOM Runtime option to enable random DNS lookup (disabled by default).
      * @see \Swoole\Constant::OPTION_DNS_CACHE_REFRESH_TIME Runtime option to set refresh time for DNS cache (in seconds).
      * @see \Swoole\Coroutine::gethostbyname() This method is very similar to method \Swoole\Coroutine::gethostbyname(),

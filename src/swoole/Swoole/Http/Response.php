@@ -429,7 +429,7 @@ class Response
      *                       exceed 123 bytes (125 bytes before Swoole 6.3.0, which let the close frame go beyond the
      *                       125-byte payload limit the WebSocket protocol sets for control frames, since the 2-byte
      *                       status code counts too); a longer reason makes the method fail with a warning raised and
-     *                       FALSE returned.
+     *                       FALSE returned, without sending a close frame or closing the connection.
      * @return bool Return TRUE on success, or FALSE when failed (e.g., the connection is not a WebSocket connection,
      *              or the close frame could not be sent).
      * @see \Swoole\Http\Response::close()
@@ -456,7 +456,11 @@ class Response
      *
      * @param int $error_code An HTTP2 error code that contains the reason for closing the connection. HTTP2 error codes are defined as SWOOLE_HTTP2_ERROR_* constants.
      * @param string $debug_data Additional debug data to send to the remote peer. Although Swoole declares this
-     *                           parameter as a non-nullable string, NULL is accepted at run time too.
+     *                           parameter as a non-nullable string, NULL is accepted at run time too. Since Swoole
+     *                           6.3.0, debug data that doesn't fit in a single frame of the largest size the client
+     *                           accepts (16,384 bytes unless the client allows more, of which the GOAWAY frame itself
+     *                           takes 8 bytes) makes the method fail with a warning raised and FALSE returned, without
+     *                           sending anything; before 6.3.0, such an oversized frame was sent anyway.
      * @return bool TRUE on success or FALSE on failure.
      * @see \Swoole\Coroutine\Http2\Client::goaway()
      */

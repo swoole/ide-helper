@@ -56,8 +56,8 @@ final class SendFile
      * afterwards.
      *
      * Once method \Swoole\Http\Response::sendfile() has taken such an object (with this property set to TRUE) past its
-     * checks, passing the object to a sendfile() method again with this property still set to TRUE throws an \Error,
-     * since the file belongs to that earlier transfer now.
+     * checks, passing the object to a sendfile() method again throws an \Error (even if this property has been set back
+     * to FALSE in the meantime), since the file belongs to that earlier transfer now.
      */
     public bool $deleteAfterSend = false;
 

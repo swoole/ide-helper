@@ -148,7 +148,7 @@ define('SWOOLE_STRERROR_SWOOLE', 9);
  *   - 1001-1020: connection (session) and SSL errors.
  *   - 1201-1204: packet (protocol) errors.
  *   - 2001-2003: task errors.
- *   - 3001-3006: HTTP/2 protocol errors.
+ *   - 3001-3006 and 3008: HTTP/2 protocol errors.
  *   - 4001-4003: asynchronous I/O errors.
  *   - 5001: client errors.
  *   - 6001-6003: socket errors.
@@ -1297,6 +1297,16 @@ define('SWOOLE_DISPATCH_FDMOD', 2);
 define('SWOOLE_DISPATCH_IDLE_WORKER', 3);
 define('SWOOLE_DISPATCH_IPMOD', 4);
 define('SWOOLE_DISPATCH_UIDMOD', 5);
+/*
+ * Despite its name, this constant doesn't select a dispatch mode of its own: a custom dispatch function is set through
+ * server setting "dispatch_func", which is used whatever the "dispatch_mode" setting is. Swoole keeps the constant only
+ * so that older code referring to it keeps working. Setting it as the server's "dispatch_mode" option makes the server
+ * hand each request to whichever worker process is idle, i.e., it behaves the same as SWOOLE_DISPATCH_IDLE_WORKER,
+ * except that since Swoole 6.3.1, datagrams (e.g., UDP packets) are dispatched as with SWOOLE_DISPATCH_FDMOD.
+ *
+ * @see SWOOLE_DISPATCH_IDLE_WORKER
+ * @see \Swoole\Server::set()
+ */
 define('SWOOLE_DISPATCH_USERFUNC', 6);
 /*
  * The dispatch mode this constant used to select was dropped from Swoole in version 5.0.3; only the constant itself is

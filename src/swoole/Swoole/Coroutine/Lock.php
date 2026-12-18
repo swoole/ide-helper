@@ -22,7 +22,8 @@ class Lock
     /**
      * The error code of the last failed lock() or unlock() call. This class has no timeout, so unlike \Swoole\Lock's
      * errCode, this is never ETIMEDOUT. It's EBUSY when a non-blocking attempt couldn't get the lock, and
-     * SWOOLE_ERROR_CO_OUT_OF_COROUTINE when called outside of a coroutine. When waiting for the lock fails, it's
+     * SWOOLE_ERROR_CO_OUT_OF_COROUTINE when called outside of a coroutine. Since Swoole 6.3.0, it's EPERM when unlock()
+     * is called by a coroutine that doesn't hold the lock. When waiting for the lock fails, it's
      * SWOOLE_ERROR_CO_CANCELED if the waiting coroutine was cancelled (when Swoole re-checks the lock periodically),
      * or an error number reported by the operating system (when Swoole is built with Linux io_uring support and
      * relies on it to be notified once the lock is released, instead of periodically re-checking). It starts as 0,
@@ -52,8 +53,10 @@ class Lock
      * released, unless LOCK_NB is passed.
      *
      * The lock is reentrant within a single coroutine: when the calling coroutine already holds the lock, the call
-     * returns TRUE right away without waiting. Such repeated calls are not counted, though: a single call to method
-     * unlock() releases the lock no matter how many times it was acquired.
+     * returns TRUE right away without waiting. Since Swoole 6.3.0, such repeated calls are counted: the lock is
+     * released only after method unlock() has been called once for every successful lock() call. Before Swoole 6.3.0,
+     * repeated calls weren't counted, and a single call to method unlock() released the lock no matter how many times
+     * it was acquired.
      *
      * The signature of this method changed in Swoole 6.1.0:
      *   - before: public function lock(): bool
@@ -96,10 +99,14 @@ class Lock
     /**
      * Release the lock.
      *
-     * The lock is released no matter which coroutine calls this method: there is no check that the calling coroutine
-     * is the one holding the lock. Calling it while the lock isn't held does nothing, and returns TRUE.
+     * Since Swoole 6.3.0, only the coroutine holding the lock can release it: a call from any other coroutine fails,
+     * with property $errCode set to EPERM. And when the holder acquired the lock several times (see method lock()),
+     * the lock is released only by the last of the matching unlock() calls; the earlier ones just return TRUE. Before
+     * Swoole 6.3.0, the lock was released no matter which coroutine called this method, and a single call released it.
+     * Calling it while the lock isn't held does nothing, and returns TRUE.
      *
-     * @return bool TRUE on success, FALSE on failure (for example, when called outside of a coroutine).
+     * @return bool TRUE on success, FALSE on failure (when called outside of a coroutine, or, since Swoole 6.3.0, when
+     *              called by a coroutine that doesn't hold the lock).
      * @see \Swoole\Coroutine\Lock::lock()
      */
     public function unlock(): bool

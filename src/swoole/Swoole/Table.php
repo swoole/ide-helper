@@ -154,7 +154,8 @@ class Table implements \Iterator, \Countable
      * This method must be called before method \Swoole\Table::create() is called; otherwise, a warning "unable to add
      * column after table has been created" is triggered and FALSE is returned.
      *
-     * @param string $name Column name.
+     * @param string $name Column name. Since Swoole 6.3.0, a name that is already taken by another column triggers a
+     *                     warning "column[...] already exists" and FALSE is returned.
      * @param int $type Must be one of the following constants: Table::TYPE_INT, Table::TYPE_FLOAT, or
      *                  Table::TYPE_STRING; any other value triggers a warning "unknown column type" and FALSE is
      *                  returned. A column of type Table::TYPE_INT takes sizeof(long) bytes in a row (8 bytes on the
@@ -221,7 +222,12 @@ class Table implements \Iterator, \Countable
      * "must call constructor first", which is printed as a fatal error and terminates the process (i.e., it can't be
      * caught).
      *
+     * Since Swoole 6.3.0, calling this method while the table is still converting the values passed to one of its
+     * methods (e.g., from the __toString() method of an object passed as a column value to method
+     * \Swoole\Table::set()) throws an \Error, and the table is kept.
+     *
      * @return bool returns TRUE all the time
+     * @throws \Error When the table is still converting the values passed to one of its methods (since Swoole 6.3.0).
      */
     public function destroy(): bool
     {
@@ -367,7 +373,8 @@ class Table implements \Iterator, \Countable
      * this method on the same key at the same time, exactly one of them gets the row. Note that the whole row is
      * deleted even when only one column is asked for through $field.
      *
-     * Like method \Swoole\Table::del(), don't call this method while traversing the table.
+     * Deleting a row with this method while traversing the table works the same way as with method
+     * \Swoole\Table::del(); please check that method for details.
      *
      * @param string $key The key of the row (1 to 63 bytes).
      * @param string|null $field The name of the column to return. When it doesn't match any column, FALSE is returned
@@ -457,7 +464,8 @@ class Table implements \Iterator, \Countable
      * row in between. Only the columns listed in $expected are compared, the same way as in method
      * \Swoole\Table::cmpset().
      *
-     * Like method \Swoole\Table::del(), don't call this method while traversing the table.
+     * Deleting a row with this method while traversing the table works the same way as with method
+     * \Swoole\Table::del(); please check that method for details.
      *
      * @param string $key The key of the row (1 to 63 bytes).
      * @param array $expected The values the row must currently hold, keyed by column name. It must not be empty, and
@@ -636,12 +644,11 @@ class Table implements \Iterator, \Countable
      *     lists.
      *   - total_slice_num: total number of slices in the memory pool holding the rows of the conflict lists.
      *
-     * This method reads the two slice counters from the memory pool that method \Swoole\Table::create() sets up,
-     * thus it must not be called before the table is created: doing so dereferences a memory pool that doesn't exist
-     * yet and crashes the process.
+     * Since Swoole 6.3.0, this method returns FALSE when called before the table is created. Before 6.3.0, it must not
+     * be called then: it read the two slice counters from a memory pool that didn't exist yet, and crashed the process.
      *
-     * @return array|false Return an array of stats information; Return FALSE if the table has been destroyed (via
-     *                     method \Swoole\Table::destroy()).
+     * @return array|false Return an array of stats information; Return FALSE if the table hasn't been created yet
+     *                     (since Swoole 6.3.0) or has been destroyed (via method \Swoole\Table::destroy()).
      * @since 4.8.0
      */
     public function stats(): array|false

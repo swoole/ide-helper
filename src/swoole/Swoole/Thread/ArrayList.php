@@ -203,6 +203,9 @@ final class ArrayList implements \ArrayAccess, \Countable
      * when the list holds values that can't be compared this way (e.g., arrays, objects, or booleans next to numbers
      * or strings), an \Error ("Unsupported operand types") is thrown.
      *
+     * Before Swoole 6.3.2, comparing NULL with a string went wrong, so sorting a list that held both NULL and strings
+     * could crash the process.
+     *
      * @since 6.0.1
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
      */

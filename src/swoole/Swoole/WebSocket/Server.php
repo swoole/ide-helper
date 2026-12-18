@@ -28,7 +28,9 @@ namespace Swoole\WebSocket;
  * "websocket_compression"), or on a continuation or control (close, ping, pong) frame. The same goes for a frame whose
  * opcode the WebSocket protocol doesn't define. Before 6.3.2, bits RSV2 and RSV3 were ignored, a text or binary frame
  * with bit RSV1 set was decompressed even when compression hadn't been negotiated, and a frame with an undefined
- * opcode was dropped with a warning while the connection stayed open.
+ * opcode was dropped with a warning while the connection stayed open. Also since 6.3.2, the connection is closed the
+ * same way when a client starts a new text or binary message before finishing a message it was sending in several
+ * frames; before 6.3.2, such a new message was passed to the "message" callback when it fit in a single frame.
  *
  * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
  *

@@ -38,6 +38,7 @@ class Event
      *                   unrecognized $fd, a descriptor that is already being watched, an invalid $events value, or a
      *                   missing callback for one of the events in $events); an E_WARNING level error is thrown out as
      *                   well when the method fails.
+     * @throws \Swoole\Exception When $read_callback or $write_callback is neither callable nor null.
      * @alias This method has an alias function \swoole_event_add().
      * @see \swoole_event_add()
      * @see \Swoole\Event::set()
@@ -86,6 +87,8 @@ class Event
      *              available for one of the events in $events. Since Swoole 6.3.1, the callbacks registered before
      *              stay in use when the method fails; before 6.3.1, the callbacks passed in could replace them even
      *              though the method failed.
+     * @throws \Swoole\Exception When $read_callback or $write_callback is neither callable nor null (checked only
+     *                           after $fd is found in the event loop).
      * @alias This method has an alias function \swoole_event_set().
      * @see \swoole_event_set()
      * @see \Swoole\Event::add()

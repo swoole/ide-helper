@@ -30,41 +30,46 @@ final class Scheduler
     /**
      * Add a task (implemented in the callback).
      *
-     * Swoole itself declares the return type as void (that's what reflection reports), but the method does return FALSE
-     * when the scheduler has already been started; since a native void return type can't express that, no native
-     * return type is declared here.
+     * When the scheduler has already been started, the method emits a warning and adds nothing. Before Swoole 6.3.0,
+     * it also returned FALSE in that case, although Swoole declared the return type as void; since Swoole 6.3.0, it
+     * returns nothing at all, so this stub now declares the native void return type:
+     *   - before: public function add(callable $func, ...$param)
+     *   - now:    public function add(callable $func, ...$param): void
      *
      * Note: this stub used to name the variadic parameter $params, as "add(callable $func, ...$params)"; it is now named
      * $param, as "add(callable $func, ...$param)", matching what the Swoole extension itself declares.
      *
      * @param callable $func The callback function to run as a new coroutine once method start() is called.
      * @param mixed ...$param Arguments passed to the callback function when it starts running.
-     * @return false|void Returns FALSE if the scheduler has already been started; otherwise nothing returns.
      * @see \Swoole\Coroutine\Scheduler::start()
      * @see \Swoole\Coroutine\Scheduler::parallel()
      */
-    public function add(callable $func, ...$param)
+    public function add(callable $func, ...$param): void
     {
     }
 
     /**
      * Add multiple tasks (implemented in the callback).
      *
-     * Like method add(), this method has no native return type declared, since it returns FALSE when the scheduler has
-     * already been started although Swoole itself declares the return type as void.
+     * Like method add(), when the scheduler has already been started, the method emits a warning and adds nothing.
+     * Before Swoole 6.3.0, it also returned FALSE in that case; since Swoole 6.3.0, it returns nothing at all, so this
+     * stub now declares the native void return type:
+     *   - before: public function parallel(int $n, callable $func, ...$param)
+     *   - now:    public function parallel(int $n, callable $func, ...$param): void
      *
      * Note: this stub used to name the variadic parameter $params, as "parallel(int $n, callable $func, ...$params)"; it
      * is now named $param, as "parallel(int $n, callable $func, ...$param)", matching what the Swoole extension itself
      * declares.
      *
-     * @param int $n Number of coroutines to create, each of them running the same callback function.
+     * @param int $n Number of coroutines to create, each of them running the same callback function. Since Swoole
+     *               6.3.0, it must be greater than 0.
      * @param callable $func The callback function to run in each of the coroutines once method start() is called.
      * @param mixed ...$param Arguments passed to the callback function when it starts running.
-     * @return false|void Returns FALSE if the scheduler has already been started; otherwise nothing returns.
+     * @throws \ValueError When $n is 0 or negative (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\Scheduler::start()
      * @pseudocode-included This is a built-in method in Swoole. The PHP code included inside this method is for explanation purpose only.
      */
-    public function parallel(int $n, callable $func, ...$param)
+    public function parallel(int $n, callable $func, ...$param): void
     {
         for ($i = 0; $i < $n; $i++) {
             $this->add($func, ...$param);
@@ -109,7 +114,9 @@ final class Scheduler
      *
      * @return bool Returns TRUE once the event loop has finished and all the coroutines are done. Returns FALSE if
      *              the scheduler has been started already, if the event loop fails to initialize, or if no task has
-     *              been added through method add() or parallel().
+     *              been added through method add() or parallel(). Since Swoole 6.3.0, it also returns FALSE (after
+     *              the event loop has finished) when a coroutine can't be created, e.g., because the "max_coroutine"
+     *              limit has been reached; the tasks not started yet stay queued for a later call to this method.
      * @see \Swoole\Coroutine\Scheduler::add()
      * @see \Swoole\Coroutine\Scheduler::parallel()
      */

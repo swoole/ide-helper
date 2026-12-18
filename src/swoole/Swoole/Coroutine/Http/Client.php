@@ -61,6 +61,9 @@ class Client
 
     /**
      * The port of the server, as passed to the constructor.
+     *
+     * Since Swoole 6.3.0, when port 0 (the default) is passed to the constructor, this property holds the default port
+     * actually used instead: 443 when SSL/TLS is enabled, or 80 otherwise. Before 6.3.0, it held 0 in that case.
      */
     public int $port = 0;
 
@@ -238,7 +241,8 @@ class Client
      *                  6.2.0, OpenSSL support is always built in, so this option is always available.
      * @throws \Swoole\Coroutine\Http\Client\Exception When the host is empty, or (since Swoole 6.3.0) when the port
      *                                                 is below 0 or above 65535 (0 is accepted and means the default
-     *                                                 port). Before Swoole 6.2.0, it was also thrown when SSL/TLS was
+     *                                                 port; the port isn't checked for a UNIX socket host, e.g.,
+     *                                                 "unix:/tmp/server.sock"). Before Swoole 6.2.0, it was also thrown when SSL/TLS was
      *                                                 requested but Swoole was installed without OpenSSL support.
      * @throws \Error When the constructor is called more than once on the same object (since Swoole 6.2.4).
      */
@@ -384,7 +388,7 @@ class Client
      * first, e.g.,
      * ```php
      * $client->setData(fopen('/path/to/large-file.bin', 'r'));
-     * $client->post('/upload', null);
+     * $client->execute('/upload'); // Sent using method "POST", since the request has a body.
      * ```
      * A stream body can't be combined with files added through methods addFile() and addData(): a \ValueError is thrown
      * by whichever of these methods comes second, or when the request is sent.
@@ -427,7 +431,8 @@ class Client
      * @return bool Return TRUE on success; return FALSE when the file doesn't exist or is empty, or when the
      *              offset/length given exceeds the size of the file. Since Swoole 6.3.0, a negative offset or length
      *              makes this method emit a warning and return FALSE; before 6.3.0, it was treated as 0.
-     * @throws \ValueError Since Swoole 6.3.2, when $path contains a NUL byte ("\0").
+     * @throws \ValueError Since Swoole 6.3.2, when $path contains a NUL byte ("\0"). Since Swoole 6.3.0, also when
+     *                     the request body has been set to a stream resource (see method setData()).
      * @see \Swoole\Coroutine\Http\Client::$uploadFiles
      * @see \Swoole\Coroutine\Http\Client::addData()
      */
@@ -446,6 +451,8 @@ class Client
      * @param string|null $type MIME type of the content. When not given, "application/octet-stream" is used.
      * @param string|null $filename File name to report to the server. When not given, parameter $name is used.
      * @return bool Return TRUE on success, or FALSE when failed.
+     * @throws \ValueError Since Swoole 6.3.0, when the request body has been set to a stream resource (see method
+     *                     setData()).
      * @see \Swoole\Coroutine\Http\Client::$uploadFiles
      * @see \Swoole\Coroutine\Http\Client::addFile()
      */
@@ -469,11 +476,13 @@ class Client
      * another coroutine, or sent in defer mode with its response not received yet), this method, as well as methods
      * Client::get(), Client::post(), Client::download(), and Client::upgrade(), returns FALSE right away, with
      * property $errCode set to SOCKET_EBUSY and property $errMsg to "The HTTP client already has a request in
-     * progress".
+     * progress". While a request whose body is read from a stream (see method Client::setData()) is being sent, such a
+     * call throws an \Error instead (since Swoole 6.3.0).
      *
      * @param string $path The path (plus optional query string) to request, e.g., "/index.php?a=b".
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason.
+     * @throws \Error When a request whose body is read from a stream is still being sent (since Swoole 6.3.0).
      * @see \Swoole\Coroutine\Http\Client::setMethod()
      * @see \Swoole\Coroutine\Http\Client::setDefer()
      */
@@ -528,7 +537,9 @@ class Client
      *
      * @param string $path The path (plus optional query string) to request, e.g., "/index.php?a=b".
      * @param mixed $data The request body, either a string or an array. An array is sent as an urlencoded form (or as
-     *                    a multipart/form-data form when files have been added).
+     *                    a multipart/form-data form when files have been added). Since Swoole 6.3.0, it can also be a
+     *                    readable PHP stream resource, sent from its current position to its end, as method setData()
+     *                    does when no $length is given.
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason.
      * @see \Swoole\Coroutine\Http\Client::execute()

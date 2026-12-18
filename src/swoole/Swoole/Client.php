@@ -88,6 +88,10 @@ class Client
      * The value is a C error number (errno) or a Swoole error code; it can be turned into a human-readable message
      * with function swoole_strerror().
      *
+     * On Windows, when PHP's sockets extension is loaded too, a few common socket errors (invalid argument, bad file
+     * descriptor, not connected, timed out, connection refused) are reported with their Winsock codes instead, so
+     * that they can be compared with the extension's SOCKET_E* constants (e.g., SOCKET_ETIMEDOUT).
+     *
      * @see \swoole_strerror()
      */
     public int $errCode = 0;
@@ -145,7 +149,9 @@ class Client
      *
      * Since Swoole 6.3.1, in a build with thread support (Swoole installed with the "--enable-swoole-thread"
      * configuration option) running in PHP CLI mode, idle connections of TCP clients without SSL that were given a
-     * non-empty name can be reused by any PHP thread of the process (at most 1024 such idle connections are kept);
+     * non-empty name (and connected with parameter $sock_flag of method connect() left at 0) can be reused by any PHP
+     * thread of the process (at most 1024 such idle connections are kept, or a quarter of the process's open-file
+     * limit when that's lower);
      * other persistent connections are reused only within the thread that created them. Give clients different names
      * when their connections carry different session state.
      *
@@ -311,7 +317,9 @@ class Client
      * This method is for UDP-type sockets only.
      *
      * @param string $ip IP address (or socket path for Unix datagram sockets) of the target host.
-     * @param int $port Port of the target host. Ignored for Unix datagram sockets.
+     * @param int $port Port of the target host. Ignored for Unix datagram sockets. Since Swoole 6.3.2, a port below 0
+     *                  or above 65535 makes this method return FALSE, with property $errCode set to
+     *                  SWOOLE_ERROR_BAD_PORT.
      * @param string $data The data to send. It cannot be empty.
      * @return bool TRUE if the packet is sent; otherwise FALSE, with property $errCode updated accordingly.
      */

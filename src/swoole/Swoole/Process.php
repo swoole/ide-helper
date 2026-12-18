@@ -172,7 +172,8 @@ class Process
      *     when the server starts the user process, the ID is overwritten again, inside the user process, with the ID of
      *     the corresponding worker of the server (event worker processes and task worker processes counted in).
      *   - When the object comes from method \Swoole\Process\Pool::getProcess(), the ID is the ID of the worker process
-     *     calling the method, which is not necessarily the ID of the worker process that the object represents.
+     *     that the object represents. Before Swoole 6.3.0, it was the ID of the worker process calling the method
+     *     instead, which was not necessarily the ID of the worker process that the object represented.
      *
      * Therefore, the ID can be 0, e.g., right after an object is added to a server as the server's first user process,
      * or in the first worker process of a process pool.
@@ -668,6 +669,9 @@ class Process
      * whole process when another thread ended, or when a user process of a server running in SWOOLE_THREAD mode
      * started.
      *
+     * In a build with thread support (see \Swoole\Thread), only the main thread can register or remove handlers:
+     * calling this method from any other thread does nothing and returns true.
+     *
      * @param int $signal_no The signal number, e.g., SIGTERM, SIGUSR1, or SIGCHLD.
      * @param callable|int|null $callback The callback function, called with the signal number as its only argument
      *                                    when the signal arrives. When null is passed, the handler registered before
@@ -686,7 +690,8 @@ class Process
      * @return bool Returns true on success. It returns false, with an E_WARNING level error thrown out, when the
      *              signal number is invalid (since Swoole 6.3.1, that includes 0, as well as SIGKILL and SIGSTOP,
      *              which no process can catch or ignore), when the signal is already handled internally by Swoole
-     *              itself, or when null is passed but no handler has been registered for the signal. Since Swoole
+     *              itself, when null is passed but no handler has been registered for the signal, or when $callback is
+     *              neither callable, null, nor constant SIG_IGN. Since Swoole
      *              6.2.5, a signal that Swoole merely ignores (like SIGPIPE in the worker processes of a server)
      *              doesn't count as handled by Swoole, so a handler can be registered for it; before 6.2.5, doing so
      *              failed as well.
@@ -776,11 +781,12 @@ class Process
      * or macOS.
      *
      * @param array<int> $cpu_settings IDs of the CPU cores the process is allowed to run on, starting from 0. The
-     *                                 array can't be empty, can't hold more elements than the number of CPU cores, and
-     *                                 can't hold an ID beyond the last CPU core nor (since Swoole 6.2.4) a negative
-     *                                 one; otherwise FALSE is returned (with an E_WARNING level error thrown out,
-     *                                 except for an empty array). Before 6.2.4, a negative ID wasn't rejected, with
-     *                                 unpredictable results.
+     *                                 array can't be empty, and can't hold the ID of a CPU core that doesn't exist on
+     *                                 the system nor (since Swoole 6.2.4) a negative one; on platforms other than
+     *                                 Linux, it also can't hold more elements than the number of CPU cores. Otherwise
+     *                                 FALSE is returned (with an E_WARNING level error thrown out, except for an empty
+     *                                 array). Before 6.2.4, a negative ID wasn't rejected, with unpredictable results.
+     *                                 Before 6.3.1, the limit on the number of elements applied on Linux too.
      * @return bool TRUE on success, or FALSE on failure.
      * @see https://linux.die.net/man/2/sched_setaffinity
      */

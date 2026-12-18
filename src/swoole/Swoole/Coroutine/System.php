@@ -268,8 +268,10 @@ class System
      *                   the given signals arrives within the given timeout; a warning is raised as well when a
      *                   signal listener has already been registered elsewhere (e.g., through method
      *                   \Swoole\Process::signal(), or, since Swoole 6.3.1, by another coroutine still waiting in this
-     *                   method for the same signal), or when an invalid signal number is in the list (since Swoole
-     *                   6.3.1, that includes 0, as well as SIGKILL and SIGSTOP, which no process can catch).
+     *                   method for the same signal), or when an invalid signal number is in the list (SIGCHLD is
+     *                   always rejected; since Swoole 6.3.1, so are 0, SIGKILL, and SIGSTOP, which no process can
+     *                   catch).
+     * @throws \ValueError When $signals is an empty array (since Swoole 6.3.0).
      * @alias This method has an alias of \Swoole\Coroutine::waitSignal().
      * @see \Swoole\Coroutine::waitSignal()
      * @since 4.5.0
