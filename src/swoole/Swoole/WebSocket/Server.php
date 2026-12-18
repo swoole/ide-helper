@@ -25,8 +25,10 @@ namespace Swoole\WebSocket;
  * Since Swoole 6.3.2, the server closes the connection, with a warning written to Swoole's log, when a client sends a
  * frame with header bits that the connection didn't agree on: one of the reserved bits RSV2 and RSV3 set, or the
  * compression bit RSV1 set on a frame of a connection that didn't negotiate compression (see setting
- * "websocket_compression"), or on a continuation frame. Before 6.3.2, bits RSV2 and RSV3 were ignored, and a text or
- * binary frame with bit RSV1 set was decompressed even when compression hadn't been negotiated.
+ * "websocket_compression"), or on a continuation or control (close, ping, pong) frame. The same goes for a frame whose
+ * opcode the WebSocket protocol doesn't define. Before 6.3.2, bits RSV2 and RSV3 were ignored, a text or binary frame
+ * with bit RSV1 set was decompressed even when compression hadn't been negotiated, and a frame with an undefined
+ * opcode was dropped with a warning while the connection stayed open.
  *
  * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
  *

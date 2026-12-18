@@ -447,9 +447,12 @@ class Response
      *
      * This method works only when the HTTP/2 protocol is used.
      *
-     * After the GOAWAY frame is sent, the server stops accepting new streams on the connection. Since Swoole 6.3.2, it
-     * also closes the connection once every stream still open on it has ended (right away when none is open); before
-     * 6.3.2, Swoole didn't close the connection itself once those streams had ended.
+     * After the GOAWAY frame is sent, the server stops accepting new streams on the connection, and closes the
+     * connection once every stream still open on it has ended. Since Swoole 6.3.2, that's the case however a stream
+     * ends (e.g., also when the client resets it), and the connection is closed right away when no stream is open at
+     * all. Before 6.3.2, the connection was closed only when the last open stream finished with a response sent by
+     * method end() (or by the static file handler); when it ended any other way (e.g., with method sendfile(), or
+     * reset by the client), or when no stream was open at all, the connection stayed open.
      *
      * @param int $error_code An HTTP2 error code that contains the reason for closing the connection. HTTP2 error codes are defined as SWOOLE_HTTP2_ERROR_* constants.
      * @param string $debug_data Additional debug data to send to the remote peer. Although Swoole declares this
@@ -692,6 +695,15 @@ class Response
      * Since Swoole 6.3.0, a message sent in several frames whose combined size is larger than setting
      * "package_max_length" is rejected too: FALSE is returned, with function swoole_last_error() reporting
      * SWOOLE_ERROR_PACKAGE_LENGTH_TOO_LARGE.
+     *
+     * Since Swoole 6.3.2, a frame that sets a reserved header bit the connection didn't agree on is rejected as well
+     * (FALSE is returned, with function swoole_last_error() reporting SWOOLE_ERROR_PROTOCOL_ERROR): bits RSV2 and RSV3
+     * are never accepted, and the bit marking a compressed message (RSV1) is accepted only on the first frame of a text
+     * or binary message, and only when compression ("permessage-deflate") was agreed on while upgrading the connection.
+     * A frame whose opcode the WebSocket protocol doesn't define is rejected the same way; before 6.3.2, it was
+     * returned as a Frame object. Also since 6.3.2, this kind of rejection (any malformed frame or message, including
+     * the cases above) closes the connection, so that no later frame is processed; before 6.3.2, the connection stayed
+     * open.
      *
      * @param float $timeout Timeout in seconds. -1 means never timeout; 0 means to use the default value of option "socket_read_timeout".
      * @return Frame|string|false

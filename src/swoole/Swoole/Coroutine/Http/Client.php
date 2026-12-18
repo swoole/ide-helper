@@ -707,9 +707,10 @@ class Client
      * Since Swoole 6.3.2, a frame that sets a reserved header bit the connection didn't agree on is rejected as well
      * (FALSE is returned, with function swoole_last_error() reporting SWOOLE_ERROR_PROTOCOL_ERROR): the bit marking a
      * compressed message is accepted only on the first frame of a text or binary message, and only when the server
-     * agreed to compression ("permessage-deflate") while upgrading the connection. Also since 6.3.2, this kind of
-     * rejection (any malformed frame or message, including the two cases above) closes the connection, so that no later
-     * frame is processed; from Swoole 6.2.7 to 6.3.1, the connection stayed open.
+     * agreed to compression ("permessage-deflate") while upgrading the connection. A frame whose opcode the WebSocket
+     * protocol doesn't define is rejected the same way; before 6.3.2, it was returned as a Frame object. Also since
+     * 6.3.2, this kind of rejection (any malformed frame or message, including the cases above) closes the connection,
+     * so that no later frame is processed; before 6.3.2, the connection stayed open.
      *
      * The return type of this method changed in Swoole 6.1.0:
      *   - before: public function recv(float $timeout = 0): Frame|bool

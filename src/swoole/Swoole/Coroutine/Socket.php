@@ -635,6 +635,9 @@ class Socket
      * Since Swoole 6.2.6, the underlying file descriptor is released as soon as the socket is closed: a listening
      * socket frees its port right away (so it can be listened on again), and a socket bound to a Unix socket file
      * removes that file. Before, the file descriptor was kept open until the socket object itself was destroyed.
+     * Since Swoole 6.3.2, the Unix socket file is removed only when the socket is closed in the process that bound it;
+     * before 6.3.2, closing a copy of the socket inherited by a child process (e.g., one started through class
+     * \Swoole\Process) removed the file as well.
      *
      * Since Swoole 6.3.1, the method waits until the canceled operations of other coroutines have finished and the
      * socket is actually closed, on every platform (before 6.3.1, only native Windows builds waited). When several

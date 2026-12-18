@@ -31,6 +31,17 @@ use Swoole\Coroutine\Socket;
  * disk is rejected, so the paths in properties \Swoole\Http\Request::$files and \Swoole\Http\Request::$tmpfiles always
  * point at files Swoole created itself.
  *
+ * Since Swoole 6.3.2, an HTTP/2 request whose body length doesn't match its "content-length" header, or that carries
+ * conflicting "content-length" headers, is refused with its stream reset (error code PROTOCOL_ERROR) instead of being
+ * passed to the request handler.
+ *
+ * Also since Swoole 6.3.2, the headers of an HTTP/2 request are checked against the rules of the HTTP/2 protocol before
+ * the request is passed on, and a request breaking them is refused the same way. That's the case, e.g., when a
+ * pseudo-header such as ":method", ":scheme", or ":path" is missing or repeated, when a pseudo-header follows an
+ * ordinary header, when a header name holds uppercase letters, when a header value holds control characters or starts
+ * or ends with a space or tab, or when a connection-specific header such as "connection" or "transfer-encoding" is
+ * sent.
+ *
  * @not-serializable Objects of this class cannot be serialized.
  * @alias This class has an alias of "\Co\Http\Server" when directive "swoole.use_shortname" is not explicitly turned off.
  * @see \Co\Http\Server

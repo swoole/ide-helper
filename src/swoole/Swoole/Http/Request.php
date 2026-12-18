@@ -38,6 +38,17 @@ class Request
      * It's NULL until the request headers have been parsed. Trailer fields at the end of a chunked request body are
      * not included: since Swoole 6.2.5, they are skipped while parsing the body; before 6.2.5, they were mixed in with
      * the regular headers.
+     *
+     * When a header is sent more than once, only its last value is kept for the common headers "host", "user-agent",
+     * "accept", "content-type", "content-length", "authorization", "connection", and "accept-encoding"; any other
+     * repeated header becomes an array of all its values, in the order received, e.g.,
+     * ```php
+     * $request->header['x-metadata']; // ['first', 'second']
+     * ```
+     * Since Swoole 6.3.2, HTTP/2 requests follow the same rule; before 6.3.2, only the last value of any repeated
+     * header was kept for them. Over HTTP/2, repeated "cookie" headers are joined into one string with "; " instead,
+     * and the ":authority" pseudo-header is exposed as "host". Since Swoole 6.3.2, ":authority" takes precedence over a
+     * "host" header sent in the same HTTP/2 request; before 6.3.2, whichever of the two came last was kept.
      */
     public ?array $header = null;
 

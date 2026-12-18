@@ -206,6 +206,11 @@ class Event
      * after its shutdown functions have run. Before 6.3.0, such an exit() ended only that callback, and the event loop
      * and the rest of the script carried on. Inside a coroutine, exit() throws a \Swoole\ExitException instead.
      *
+     * Since Swoole 6.3.2, descriptors still registered through method add() when the event loop is destroyed (e.g.,
+     * after method exit() stopped it) are released along with it, and so is the callback set through method cycle();
+     * adding the same descriptor to a new event loop later works. Before 6.3.2, they were never released, so a later
+     * add() call for the same descriptor failed with warning "already exist" and FALSE returned.
+     *
      * @alias This method has an alias function \swoole_event_wait().
      * @see \swoole_event_wait()
      * @see \Swoole\Event::dispatch()
