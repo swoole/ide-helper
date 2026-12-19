@@ -14,6 +14,8 @@ namespace Swoole\Database;
 /**
  * The proxy class for PHP class PDOStatement.
  *
+ * @mixin \PDOStatement
+ *
  * @see https://www.php.net/PDOStatement The PDOStatement class
  */
 class PDOStatementProxy extends ObjectProxy
