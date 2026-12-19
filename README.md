@@ -63,24 +63,19 @@ The `~6.3.2` constraint installs the newest `6.3.x` release that is `6.3.2` or l
 fixes made in later patch releases while staying on the same minor line as your Swoole extension. To pin one exact
 release instead, drop the `~` (`swoole/ide-helper:6.3.2`).
 
-The `master` branch tracks the latest Swoole minor line (currently `6.3.x`). Older minor lines are released from their
-own maintenance branches (e.g. `6.2.x`), so a constraint like `~6.2.7` keeps working for them. To use the latest
-unreleased stubs from the `master` branch instead:
+This branch tracks Swoole 6.4 development. For Swoole 6.3, use a matching release as shown above or the
+`master` branch. To install the 6.4 development stubs, run
 
 ```bash
-composer require --dev swoole/ide-helper:dev-master
+composer require --dev swoole/ide-helper:6.4.x-dev
 ```
 <!-- END: version-examples -->
 
 ## Requirements
 
 <!-- BEGIN: php-requirements -->
-Swoole 6.3 requires PHP 8.2 or later, and so do these stubs: they use PHP 8.2 syntax in their declarations and are
-checked against PHP 8.2 through 8.5 in CI. Set your IDE's or static analyzer's PHP language level to 8.2 or later so
-it can parse them.
-
-If you're on PHP 8.1 (and therefore on Swoole 6.1 or older), use the matching older release line of this package
-instead, e.g. `composer require --dev swoole/ide-helper:~6.1.10`.
+Swoole 6.4 supports PHP 8.3 through 8.6. Set your IDE's or static analyzer's PHP language level to match your
+runtime. If you use PHP 8.2, stay on the Swoole 6.3 line and use the corresponding 6.3 stubs.
 <!-- END: php-requirements -->
 
 ## IDE and tool setup
@@ -155,6 +150,8 @@ works as described:
   HTTP client), and the `SWOOLE_HAVE_BROTLI` constant: Brotli is built in automatically when the build finds the brotli
   library, unless `--disable-brotli` is given (`--enable-brotli` makes it required, and `--with-brotli-dir` points the
   build at a specific installation); Zstandard needs `--enable-zstd` (all since Swoole 6.0.0).
+  Since 6.4, builds with Zstandard define `SWOOLE_HAVE_ZSTD`. Set `http_compression_preferred` to
+  `SWOOLE_HTTP_COMPRESS_ZSTD` to prefer it when multiple accepted encodings have equal quality.
 * A coroutine-friendly copy of PHP 8.4's `ftp` extension compiled into Swoole in place of the original: the `ftp_*()`
   functions (`ftp_ssl_connect()` included), the `FTP\Connection` class, and the `FTP_*` constants:
   `--enable-swoole-ftp` (since Swoole 6.2.0).
@@ -263,18 +260,18 @@ Bug reports and pull requests are welcome. If a stub doesn't match Swoole, pleas
   they aren't reliable for this work.
 * Don't hand-edit `src/swoole_library/`; it's copied from the matching [swoole/library](https://github.com/swoole/library)
   release.
-* Inline declarations must be valid PHP 8.2 syntax (the minimum PHP version Swoole 6.3 supports).
+* Inline declarations must be valid PHP 8.3 syntax (the minimum PHP version Swoole 6.4 supports).
 * Before submitting, run the same checks as CI:
 
   ```bash
   # Coding style.
   docker run -q --rm -v "$(pwd):/project" -w /project -i jakzal/phpqa:php8.5-alpine php-cs-fixer fix --dry-run
-  # Syntax, under the oldest supported PHP version (newer versions accept syntax that PHP 8.2 rejects).
-  docker run -q --rm -v "$(pwd):/project" -w /project -i jakzal/phpqa:php8.2-alpine phplint src
+  # Syntax, under the oldest supported PHP version (newer versions accept syntax that PHP 8.3 rejects).
+  docker run -q --rm -v "$(pwd):/project" -w /project -i jakzal/phpqa:php8.3-alpine phplint src
   ```
 
 The full set of stub-writing conventions is in
-[CLAUDE.md](https://github.com/swoole/ide-helper/blob/master/CLAUDE.md).
+[CLAUDE.md](https://github.com/swoole/ide-helper/blob/6.4.x/CLAUDE.md).
 
 ## License
 

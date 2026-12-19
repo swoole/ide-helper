@@ -9,14 +9,14 @@ declare(strict_types=1);
  * source code (it kept reporting 60103, the value from Swoole 6.1.3), and Swoole 6.1.5 corrected it straight to
  * 60105. Keep this in mind when comparing against SWOOLE_VERSION_ID to detect Swoole 6.1.4.
  *
- * @see https://github.com/swoole/swoole-src/blob/v6.3.2/include/swoole_version.h#L26
+ * @see https://github.com/swoole/swoole-src/blob/6.4/include/swoole_version.h#L26
  */
-define('SWOOLE_VERSION', '6.3.2');
-define('SWOOLE_VERSION_ID', 60302);
+define('SWOOLE_VERSION', '6.4.0-dev');
+define('SWOOLE_VERSION_ID', 60400);
 define('SWOOLE_MAJOR_VERSION', 6);
-define('SWOOLE_MINOR_VERSION', 3);
-define('SWOOLE_RELEASE_VERSION', 2);
-define('SWOOLE_EXTRA_VERSION', '');
+define('SWOOLE_MINOR_VERSION', 4);
+define('SWOOLE_RELEASE_VERSION', 0);
+define('SWOOLE_EXTRA_VERSION', 'dev');
 
 /*
  * If debug logging is enabled or not in Swoole.
@@ -27,17 +27,18 @@ define('SWOOLE_EXTRA_VERSION', '');
 define('SWOOLE_DEBUG', false);
 
 /*
- * Next three constants tell which compression libraries were found and built in when Swoole was compiled. Each of them
+ * The following constants tell which compression libraries were found and built in when Swoole was compiled. Each of them
  * is defined (as true) only when the corresponding support is available; otherwise the constant does not exist at all:
  *   - SWOOLE_HAVE_COMPRESSION: at least one of the supported compression libraries (zlib, brotli, or zstd) is built in,
  *     so HTTP requests/responses can be compressed and decompressed.
  *   - SWOOLE_HAVE_ZLIB: the zlib library (for gzip/deflate compression) is built in.
  *   - SWOOLE_HAVE_BROTLI: the brotli library (for Brotli compression) is built in.
+ *   - SWOOLE_HAVE_ZSTD: the Zstandard library is built in (constant added in Swoole 6.4).
  *
  * zlib is picked up whenever it is found at build time. Brotli is picked up the same way, unless Swoole is installed
  * with the "--disable-brotli" configuration option; the "--enable-brotli" option makes it required instead, and the
  * "--with-brotli-dir" option points the build at a specific installation of it. Zstandard (zstd) compression is built
- * in only when Swoole is installed with the "--enable-zstd" option; there is no constant telling whether it is.
+ * in only when Swoole is installed with the "--enable-zstd" option.
  */
 #ifdef SW_HAVE_COMPRESSION
 define('SWOOLE_HAVE_COMPRESSION', true);
@@ -47,6 +48,28 @@ define('SWOOLE_HAVE_ZLIB', true);
 #endif
 #ifdef SW_HAVE_BROTLI
 define('SWOOLE_HAVE_BROTLI', true);
+#endif
+#ifdef SW_HAVE_ZSTD
+define('SWOOLE_HAVE_ZSTD', true);
+#endif
+
+/*
+ * Values for the http_compression_preferred server option (Swoole 6.4+). A preference only breaks ties between
+ * encodings accepted by the client at equal quality. Each method is defined only when its codec is built in.
+ * NONE keeps the default order (br, gzip, deflate, zstd). Set http_compression to false to disable compression.
+ */
+#ifdef SW_HAVE_COMPRESSION
+define('SWOOLE_HTTP_COMPRESS_NONE', 0);
+#endif
+#ifdef SW_HAVE_ZLIB
+define('SWOOLE_HTTP_COMPRESS_GZIP', 1);
+define('SWOOLE_HTTP_COMPRESS_DEFLATE', 2);
+#endif
+#ifdef SW_HAVE_BROTLI
+define('SWOOLE_HTTP_COMPRESS_BR', 3);
+#endif
+#ifdef SW_HAVE_ZSTD
+define('SWOOLE_HTTP_COMPRESS_ZSTD', 4);
 #endif
 
 // HTTP/2 support is always built into Swoole, so this constant is always defined as true.
