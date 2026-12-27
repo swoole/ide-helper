@@ -53,7 +53,8 @@ class Socket
      * In native Windows builds of Swoole (supported since 6.3.0), when PHP's sockets extension is loaded too, a few
      * errors are reported with the Windows error numbers that extension uses for its SOCKET_E* constants, so this
      * property can be compared with those constants: SOCKET_EINVAL, SOCKET_EBADF, SOCKET_ENOTCONN, SOCKET_ETIMEDOUT,
-     * and, since Swoole 6.3.2, SOCKET_ECONNREFUSED. Other errors keep Swoole's own error numbers.
+     * SOCKET_ECONNREFUSED (since Swoole 6.3.2), and SOCKET_ECONNRESET (since Swoole 6.3.3). Other errors keep Swoole's own
+     * error numbers.
      *
      * @see \Swoole\Coroutine\Socket::$errMsg
      */
@@ -692,6 +693,10 @@ class Socket
      * Create a \Swoole\Coroutine\Socket object out of an existing PHP stream.
      *
      * The stream must wrap a socket (e.g., one created by function \stream_socket_client() or \stream_socket_server()).
+     *
+     * Since Swoole 6.3.3, the new object works on its own duplicate of the stream's socket, so closing either one
+     * leaves the other open; before, closing the object closed the stream as well. Both still read from the same
+     * connection, so data received by one is no longer available to the other.
      *
      * @param resource $stream A PHP stream resource that wraps a socket.
      * @return Socket|false Returns a new \Swoole\Coroutine\Socket object on success, or FALSE if the given stream

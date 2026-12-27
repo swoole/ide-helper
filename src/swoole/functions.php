@@ -1454,6 +1454,7 @@ function swoole_tracer_leak_detect(int $threshold = 64): void
  *                            - "root_path" (string): a directory prefix to strip from the file paths recorded for
  *                            each function call, so the report shows paths relative to your project root instead of
  *                            absolute ones.
+ *                            Since Swoole 6.3.3, NULL can be passed explicitly; before, doing so threw a \TypeError.
  * @return bool Returns true when profiling is started, or false when profiling is unavailable (ini option
  *              "swoole.profile" is off) or already started.
  * @see swoole_tracer_prof_end()

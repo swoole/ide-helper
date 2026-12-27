@@ -16,6 +16,11 @@ use Swoole\WebSocket\Frame;
  * connection to the WebSocket protocol (methods upgrade()/push()/recv()). The response of the last request is
  * exposed through properties like $statusCode, $headers, and $body.
  *
+ * Since Swoole 6.3.3, a request is not sent, and a \Swoole\Coroutine\Http\Client\Exception (code
+ * SWOOLE_ERROR_INVALID_PARAMS) is thrown, when the request method, the path, a header name or value, a cookie name, or
+ * the field name, file name, or content type of an uploaded file contains CR ("\r"), LF ("\n"), or NUL ("\0") (security
+ * fix: such characters could add headers or whole requests of an attacker's choosing).
+ *
  * @not-serializable Objects of this class cannot be serialized.
  * @alias This class has an alias of "\Co\Http\Client" when directive "swoole.use_shortname" is not explicitly turned off.
  * @see \Co\Http\Client
@@ -483,6 +488,7 @@ class Client
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason.
      * @throws \Error When a request whose body is read from a stream is still being sent (since Swoole 6.3.0).
+     * @throws \Swoole\Coroutine\Http\Client\Exception Since Swoole 6.3.3, when a part of the request contains CR, LF, or NUL.
      * @see \Swoole\Coroutine\Http\Client::setMethod()
      * @see \Swoole\Coroutine\Http\Client::setDefer()
      */
@@ -523,6 +529,7 @@ class Client
      * @param string $path The path (plus optional query string) to request, e.g., "/index.php?a=b".
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason.
+     * @throws \Swoole\Coroutine\Http\Client\Exception Since Swoole 6.3.3, when a part of the request contains CR, LF, or NUL.
      * @see \Swoole\Coroutine\Http\Client::execute()
      */
     public function get(string $path): bool
@@ -542,6 +549,7 @@ class Client
      *                    does when no $length is given.
      * @return bool Return TRUE on success; return FALSE when the request fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason.
+     * @throws \Swoole\Coroutine\Http\Client\Exception Since Swoole 6.3.3, when a part of the request contains CR, LF, or NUL.
      * @see \Swoole\Coroutine\Http\Client::execute()
      * @see \Swoole\Coroutine\Http\Client::setData()
      */
@@ -564,6 +572,7 @@ class Client
      *              and $statusCode for the reason. Since Swoole 6.3.0, a negative offset makes this method emit a
      *              warning and return FALSE without sending the request.
      * @throws \ValueError Since Swoole 6.3.2, when $file contains a NUL byte ("\0").
+     * @throws \Swoole\Coroutine\Http\Client\Exception Since Swoole 6.3.3, when a part of the request contains CR, LF, or NUL.
      * @see \Swoole\Coroutine\Http\Client::$downloadFile
      * @see \Swoole\Coroutine\Http\Client::$downloadOffset
      */
@@ -660,6 +669,7 @@ class Client
      * @param string $path The path to send the handshake request to, e.g., "/websocket".
      * @return bool Return TRUE on success; return FALSE when the handshake fails — check properties $errCode, $errMsg,
      *              and $statusCode for the reason.
+     * @throws \Swoole\Coroutine\Http\Client\Exception Since Swoole 6.3.3, when a part of the request contains CR, LF, or NUL.
      * @see \Swoole\Coroutine\Http\Client::push()
      * @see \Swoole\Coroutine\Http\Client::recv()
      */

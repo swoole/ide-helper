@@ -22,17 +22,23 @@ class Client
 
     protected RemoteObject $client;
 
-    public function __construct(?string $uri = self::DEFAULT_URI, array $uriOptions = [], array $driverOptions = [])
-    {
-        $remoteObjectClient = swoole_library_get_option('mongodb_remote_object_client');
-        if ($remoteObjectClient === null) {
-            $remoteObjectClient = swoole_get_default_remote_object_client();
-        }
-        $this->client = $remoteObjectClient->create(\MongoDB\Client::class, $uri, $uriOptions, $driverOptions);
+    public function __construct(
+        ?string $uri = self::DEFAULT_URI,
+        array $uriOptions = [],
+        array $driverOptions = [],
+        ?RemoteObject\Client $transport = null,
+    ) {
+        $transport ??= swoole_library_get_option('mongodb_remote_object_client') ?? swoole_get_default_remote_object_client();
+        $this->client = $transport->create(\MongoDB\Client::class, $uri, $uriOptions, $driverOptions);
     }
 
     protected function getObject(): RemoteObject
     {
         return $this->client;
     }
+}
+
+if (extension_loaded('mongodb')) {
+    RemoteCollection::init();
+    RemoteObject\Adapter::registerProxy(\MongoDB\Client::class, SelectionCache::class);
 }

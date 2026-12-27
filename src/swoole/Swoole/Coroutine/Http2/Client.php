@@ -288,7 +288,8 @@ class Client
      * still processes finish first: a Response object like the one described above, with property $errCode set to
      * SWOOLE_HTTP2_ERROR_REFUSED_STREAM, is returned for each request the server won't process, new requests are
      * refused, and the connection is closed once the remaining responses are complete, or when the read timeout
-     * (60 seconds at most) runs out first. Before 6.3.1, every GOAWAY frame closed the connection at once.
+     * (60 seconds at most) runs out first. Before 6.3.1, every GOAWAY frame closed the connection at once. Since Swoole
+     * 6.3.3, a single call of this method timing out during that wait no longer closes the connection.
      *
      * Since Swoole 6.3.2, a response that breaks the HTTP/2 rules for its own stream makes the client cancel only that
      * stream (by sending an RST_STREAM frame to the server) and return a Response object for it, like the one described

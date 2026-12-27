@@ -32,6 +32,9 @@ namespace Swoole\WebSocket;
  * same way when a client starts a new text or binary message before finishing a message it was sending in several
  * frames; before 6.3.2, such a new message was passed to the "message" callback when it fit in a single frame.
  *
+ * Since Swoole 6.3.3, data still arriving on a WebSocket connection that is closing is dropped, and so is a file upload
+ * sent right behind the handshake request (security fix). Before, such data could be handled as a new HTTP request.
+ *
  * This class is not available in native Windows builds of Swoole, which Swoole supports since 6.3.0.
  *
  * @not-serializable Objects of this class cannot be serialized, unless PHP is compiled with Zend Thread Safety (ZTS)

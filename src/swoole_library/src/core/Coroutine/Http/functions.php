@@ -51,13 +51,23 @@ function request_with_http_client(
     if (empty($info['host'])) {
         throw new Exception('The URL given is illegal [no host]');
     }
-    if ($info['scheme'] == 'http') {
-        $client = new Client($info['host'], swoole_array_default_value($info, 'port', 80), false);
-    } elseif ($info['scheme'] == 'https') {
-        $client = new Client($info['host'], swoole_array_default_value($info, 'port', 443), true);
-    } else {
-        throw new Exception('unknown scheme "' . $info['scheme'] . '"');
+    $defaultPort = match ($info['scheme']) {
+        'http'  => 80,
+        'https' => 443,
+        default => throw new Exception('unknown scheme "' . $info['scheme'] . '"'),
+    };
+    $port = $info['port'] ?? $defaultPort;
+    $host = $info['host'];
+    if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+        // parse_url() keeps the IPv6 brackets. Only the HTTP Host header needs them.
+        $address = substr($host, 1, -1);
+        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $headers['Host'] ??= array_change_key_case($headers ?? [])['host']
+                ?? ($port === $defaultPort ? $host : $host . ':' . $port);
+            $host = $address;
+        }
     }
+    $client = new Client($host, $port, $info['scheme'] === 'https');
     $client->setMethod($method);
     if ($data !== null) {
         $client->setData(is_array($data) ? $data : (string) $data);

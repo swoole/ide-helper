@@ -477,8 +477,8 @@ class Server
      * @return bool Returns true on success, or false on failure.
      * @see \Swoole\Server\Port::on()
      * @see \Swoole\Server::getCallback()
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.2/ext-src/swoole_server.cc#L54
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.2/ext-src/swoole_server_port.cc#L34
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.3/ext-src/swoole_server.cc#L54
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.3/ext-src/swoole_server_port.cc#L34
      */
     public function on(string $event_name, callable $callback): bool
     {
@@ -520,6 +520,15 @@ class Server
      * path, can't be created, isn't a directory, or isn't writable makes this method emit a warning and return FALSE
      * before applying any of the settings given; before 6.3.1, such a "task_tmpdir" was reported with a warning, and
      * the other settings were applied anyway.
+     *
+     * When setting "enable_static_handler" is on, a request is served as a static file only if its path starts with "/"
+     * (since Swoole 6.3.1). Since Swoole 6.3.3, each path in setting "static_handler_locations" covers itself and what's
+     * below it only: "/static" covers "/static/a.css" but not "/static-secret.php", and a path containing ".." must still
+     * point inside one of those locations once resolved (security fix; before, a location was matched as a plain prefix
+     * of the path). Requests not served as static files are handled by your "request" callback as usual.
+     *
+     * Since Swoole 6.3.3, setting "upload_max_filesize" lets a request larger than setting "package_max_length" be
+     * accepted only for methods POST, PUT, DELETE, PATCH, and QUERY.
      *
      * Since Swoole 6.3.0, setting "service_name" makes the server register itself under that name with a service
      * registry through a name resolver (e.g., \Swoole\NameResolver\Consul or \Swoole\NameResolver\Nacos) once it
@@ -1131,7 +1140,7 @@ class Server
      * @see \Swoole\Server::protect()
      * @see \Swoole\Constant::OPTION_HEARTBEAT_IDLE_TIME
      * @see \Swoole\Constant::OPTION_HEARTBEAT_CHECK_INTERVAL
-     * @see https://github.com/swoole/swoole-src/blob/v6.3.2/ext-src/swoole_server.cc#L3400 The actual default value of parameter $ifCloseConnection
+     * @see https://github.com/swoole/swoole-src/blob/v6.3.3/ext-src/swoole_server.cc#L3307 The actual default value of parameter $ifCloseConnection
      */
     public function heartbeat(bool $ifCloseConnection = false): array|false
     {

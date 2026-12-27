@@ -113,12 +113,23 @@ class Server
         }
         $fd = $request->fd;
         if (!isset($this->connections[$fd])) {
+            // HttpClient can reconnect inside post(). Never dispatch a previous socket's object IDs.
+            if (isset($request->header[Context::PIN_HEADER])) {
+                $ctx->end(['code' => -4, 'msg' => 'The pinned remote object connection was lost']);
+                return;
+            }
+            $response->header(Context::PIN_HEADER, '1');
+            $response->header(Context::RAW_HEADER, Context::RAW_PREFIX);
             $this->connections[$fd] = ['objects' => [], 'requests' => 0, 'closed' => false];
         }
         $this->connections[$fd]['requests']++;
         try {
             $method = $ctx->getHandler();
             if (in_array($method, self::HANDLERS, true)) {
+                if (isset($request->post['release'])) {
+                    $ids          = $this->releaseIds($ctx, 'release');
+                    $ctx->release = fn () => $this->releaseObjects($ids);
+                }
                 $this->{$method}($ctx);
             } else {
                 $ctx->end(['code' => -1, 'msg' => 'invalid request']);
@@ -227,9 +238,9 @@ class Server
         return $this->unmarshal($ctx->getDataParam($name));
     }
 
-    private function decodeArguments(Context $ctx): array
+    private function decodeArguments(Context $ctx, string $key = 'args'): array
     {
-        $args = $this->decodeValue($ctx, 'args');
+        $args = $this->decodeValue($ctx, $key);
         if (!is_array($args)) {
             throw new Exception('args must be an array');
         }
@@ -294,11 +305,15 @@ class Server
      */
     private function _call_method(Context $ctx): void
     {
-        $obj    = $this->resolveObject($ctx->getParam('object'));
-        $method = $ctx->getParam('method');
-        $args   = $this->decodeArguments($ctx);
-        $result = $obj->{$method}(...$args);
-        $ctx->end(['code' => 0, 'result' => $this->marshal($ctx, $result)]);
+        $obj             = $this->resolveObject($ctx->getParam('object'));
+        $method          = $ctx->getParam('method');
+        $adapter         = Adapter::forObject($obj);
+        // Only a registered target can consume encoded arguments. Older peers require plain args.
+        $key             = $adapter !== null && isset($ctx->request->post['encodedArgs']) ? 'encodedArgs' : 'args';
+        $args            = $this->decodeArguments($ctx, $key);
+        $reply           = $adapter === null ? ['result' => $obj->{$method}(...$args)] : $adapter::invoke($obj, $method, $args, $ctx);
+        $reply['result'] = $this->marshal($ctx, $reply['result']);
+        $ctx->end(['code' => 0] + $reply);
     }
 
     /**
@@ -363,18 +378,29 @@ class Server
 
     private function _destroy_batch(Context $ctx): void
     {
-        $objects = $ctx->getDataParam('objects');
+        $this->releaseObjects($this->releaseIds($ctx, 'objects'));
+        $ctx->end(['code' => 0]);
+    }
+
+    private function releaseIds(Context $ctx, string $field): array
+    {
+        $objects = $ctx->getDataParam($field);
         if (!is_array($objects)) {
-            throw new Exception('objects must be an array');
+            throw new Exception("{$field} must be an array");
         }
-        foreach ($objects as $objectId) {
+        if ($field === 'release' && count($objects) > Context::RELEASE_BATCH_SIZE) {
+            throw new Exception('Exceeded the attached release batch size');
+        }
+        foreach ($objects as $key => $objectId) {
             if (!is_int($objectId) || $objectId <= 0) {
                 throw new Exception('object IDs must be positive integers');
             }
+            // Resolve ownership before this request can allocate new object IDs.
+            if (($this->objectConnections[$objectId] ?? null) !== $ctx->request->fd) {
+                unset($objects[$key]);
+            }
         }
-        // Already released IDs are harmless; one throwing destructor must not stop the batch.
-        $this->releaseObjects($objects);
-        $ctx->end(['code' => 0]);
+        return $objects;
     }
 
     private function _to_string(Context $ctx): void
@@ -388,6 +414,11 @@ class Server
         $object_id = $ctx->getParam('object');
         $iterator  = $this->resolveObject($object_id);
         $method    = $ctx->getParam('method');
+        $adapter   = Adapter::forIterator($iterator, $method);
+        if ($adapter !== null) {
+            $ctx->end(['code' => 0] + $adapter::iterate($iterator, $ctx));
+            return;
+        }
         if (!in_array($method, ['rewind', 'valid', 'current', 'key', 'next'], true)) {
             throw new Exception("invalid iterator method[{$method}]");
         }

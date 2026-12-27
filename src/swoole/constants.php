@@ -9,13 +9,13 @@ declare(strict_types=1);
  * source code (it kept reporting 60103, the value from Swoole 6.1.3), and Swoole 6.1.5 corrected it straight to
  * 60105. Keep this in mind when comparing against SWOOLE_VERSION_ID to detect Swoole 6.1.4.
  *
- * @see https://github.com/swoole/swoole-src/blob/v6.3.2/include/swoole_version.h#L26
+ * @see https://github.com/swoole/swoole-src/blob/v6.3.3/include/swoole_version.h#L26
  */
-define('SWOOLE_VERSION', '6.3.2');
-define('SWOOLE_VERSION_ID', 60302);
+define('SWOOLE_VERSION', '6.3.3');
+define('SWOOLE_VERSION_ID', 60303);
 define('SWOOLE_MAJOR_VERSION', 6);
 define('SWOOLE_MINOR_VERSION', 3);
-define('SWOOLE_RELEASE_VERSION', 2);
+define('SWOOLE_RELEASE_VERSION', 3);
 define('SWOOLE_EXTRA_VERSION', '');
 
 /*
@@ -160,7 +160,7 @@ define('SWOOLE_STRERROR_SWOOLE', 9);
  * @see swoole_last_error()
  * @see swoole_strerror()
  * @see SWOOLE_STRERROR_SWOOLE
- * @see https://github.com/swoole/swoole-src/blob/v6.3.2/include/swoole_error.h#L23
+ * @see https://github.com/swoole/swoole-src/blob/v6.3.3/include/swoole_error.h#L23
  */
 // Common errors.
 define('SWOOLE_ERROR_MALLOC_FAIL', 501);
@@ -928,6 +928,11 @@ define('SWOOLE_CHANNEL_CANCELED', -3);
  * verified only when option "verify_peer" was set to TRUE explicitly; option "verify_peer_name" was ignored, and the
  * host name was checked only when option "peer_name" was given as well.
  *
+ * Since Swoole 6.3.3, the host name is also checked when a plain TCP stream (tcp://) is switched to encryption with
+ * function stream_socket_enable_crypto() and no "peer_name" option is given: the certificate has to be issued for the
+ * host name or IP address the stream was opened with. Before 6.3.3, the host name wasn't checked in that case (security
+ * fix).
+ *
  * @see https://www.php.net/manual/en/context.ssl.php PHP manual: SSL context options
  */
 define('SWOOLE_HOOK_TCP', 2); // 2^1
@@ -1166,6 +1171,10 @@ define('SWOOLE_HOOK_PDO_ORACLE', 262144); // 2^18
  *
  * Native Windows builds of Swoole (supported since 6.3.0) accept this option, but don't compile Swoole's code
  * for this hook, so don't count on this flag there.
+ *
+ * On PHP 8.4 or later, when Swoole is installed with this option, methods createAggregate(), createCollation(),
+ * createFunction(), and setAuthorizer() of class \Pdo\Sqlite aren't supported: since Swoole 6.3.3, calling one of them
+ * throws an \Error.
  *
  * @since 5.1.0
  */

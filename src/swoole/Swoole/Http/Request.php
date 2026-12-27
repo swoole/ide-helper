@@ -114,6 +114,11 @@ class Request
      * upload; before 6.2.5, a specially crafted multipart request could make a path of the client's choosing appear
      * there (and get deleted along with the request).
      *
+     * Since Swoole 6.3.3, a multipart body whose boundary (the separator named in header "Content-Type") is longer than
+     * 70 characters is rejected, as is one that gives a form field name or file name in array syntax (e.g., name[]="a"
+     * instead of name="a[]"). A form field name or file name containing an encoded NUL byte ("%00") is cut off right
+     * before it.
+     *
      * @see \Swoole\Http\Request::create()
      * @see \Swoole\Http\Request::$tmpfiles
      */

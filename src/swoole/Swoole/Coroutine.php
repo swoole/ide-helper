@@ -500,6 +500,9 @@ class Coroutine
      * "swoole.enable_preemptive_scheduler", or through runtime option "enable_preemptive_scheduler" (see method
      * \Swoole\Coroutine::set()). Otherwise, no coroutine gets preempted no matter what this method returns.
      *
+     * Since Swoole 6.3.3, a coroutine is never preempted while a class is being autoloaded; before, other coroutines
+     * could fail with a "Class not found" error in that case.
+     *
      * To understand how it works, please check examples under section "CPU-intensive job scheduling" of repository [deminy/swoole-by-examples](https://github.com/deminy/swoole-by-examples).
      *
      * @return bool TRUE if preemption was disabled for the current coroutine and is now enabled; FALSE if it is enabled

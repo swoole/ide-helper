@@ -11,8 +11,12 @@ declare(strict_types=1);
 
 namespace Swoole;
 
+use Swoole\RemoteObject\Adapter;
 use Swoole\RemoteObject\Client;
 use Swoole\RemoteObject\Exception;
+use Swoole\RemoteObject\LocalIterator;
+use Swoole\RemoteObject\LocalProxy;
+use Swoole\RemoteObject\LocalResult;
 
 class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 {
@@ -20,8 +24,14 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 
     private ?Client $client = null;
 
-    public function __construct(private int $coroutineId, private string $clientId)
+    private ?LocalResult $local = null;
+
+    public function __construct(private int $coroutineId, private string $clientId, ?LocalProxy $proxy = null)
     {
+        if ($proxy !== null) {
+            $this->client = Client::getInstance($clientId);
+            $this->local  = $proxy;
+        }
     }
 
     public function __destruct()
@@ -42,8 +52,9 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 
     public function __clone(): void
     {
-        $objectId = $this->objectId;
+        $objectId = $this->getObjectId();
         // A failed clone must not release the original remote object during destruction.
+        $this->local    = null;
         $this->objectId = 0;
         $rs             = $this->execute('/clone', ['object' => $objectId]);
         $this->objectId = intval($rs['object']);
@@ -54,11 +65,13 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
      */
     public function __call(string $method, array $args)
     {
-        $rs = $this->execute('/call_method', [
-            'object' => $this->objectId,
-            'method' => $method,
-            'args'   => serialize($args),
-        ]);
+        if ($this->local !== null && $this->local->call($method, $args, $result)) {
+            return $result;
+        }
+        $rs = Adapter::call($this->boundClient(), $this->getObjectId(), $method, $args);
+        if (($rs['local'] ?? null) instanceof LocalResult && $rs['result'] instanceof self) {
+            $rs['result']->local = $rs['local'];
+        }
         return $rs['result'];
     }
 
@@ -67,8 +80,11 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
      */
     public function __get(string $property)
     {
+        if ($this->local instanceof LocalProxy && $this->local->call('__get', [$property], $result)) {
+            return $result;
+        }
         $rs = $this->execute('/read_property', [
-            'object'   => $this->objectId,
+            'object'   => $this->getObjectId(),
             'property' => $property,
         ]);
         return $rs['property'];
@@ -77,7 +93,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function __set(string $property, mixed $value)
     {
         $this->execute('/write_property', [
-            'object'   => $this->objectId,
+            'object'   => $this->getObjectId(),
             'property' => $property,
             'value'    => serialize($value),
         ]);
@@ -91,7 +107,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function __isset(string $property): bool
     {
         $rs = $this->execute('/isset_property', [
-            'object'   => $this->objectId,
+            'object'   => $this->getObjectId(),
             'property' => $property,
         ]);
         return (bool) $rs['value'];
@@ -103,13 +119,14 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function __unset(string $property): void
     {
         $this->execute('/unset_property', [
-            'object'   => $this->objectId,
+            'object'   => $this->getObjectId(),
             'property' => $property,
         ]);
     }
 
     public function __unserialize(array $data): void
     {
+        $this->local       = null;
         $this->objectId    = $data['objectId'];
         $this->coroutineId = $data['coroutineId'];
         $this->clientId    = $data['clientId'];
@@ -119,7 +136,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function __serialize(): array
     {
         return [
-            'objectId'    => $this->objectId,
+            'objectId'    => $this->getObjectId(),
             'coroutineId' => $this->coroutineId,
             'clientId'    => $this->clientId,
         ];
@@ -128,7 +145,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function __toString(): string
     {
         $rs = $this->execute('/to_string', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
         ]);
         return (string) $rs['value'];
     }
@@ -136,7 +153,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function __invoke(mixed ...$args)
     {
         $rs = $this->execute('/call_method', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
             'method' => '__invoke',
             'args'   => serialize($args),
         ]);
@@ -156,7 +173,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 
     public function getObjectId(): int
     {
-        return $this->objectId;
+        return $this->local instanceof LocalProxy ? $this->local->resolve()->getObjectId() : $this->objectId;
     }
 
     /**
@@ -171,6 +188,10 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
             'args'  => serialize($args),
         ]);
         $object->objectId = intval($rs['object']);
+        $proxy            = Adapter::proxy($class);
+        if ($proxy !== null) {
+            return new self($object->coroutineId, $client->getId(), new $proxy($client, $object));
+        }
         return $object;
     }
 
@@ -187,7 +208,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function offsetGet(mixed $offset): mixed
     {
         $rs = $this->execute('/offset_get', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
             'offset' => serialize($offset),
         ]);
         return $rs['value'];
@@ -199,7 +220,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function offsetSet(mixed $offset, mixed $value): void
     {
         $this->execute('/offset_set', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
             'offset' => serialize($offset),
             'value'  => serialize($value),
         ]);
@@ -211,7 +232,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function offsetUnset(mixed $offset): void
     {
         $this->execute('/offset_unset', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
             'offset' => serialize($offset),
         ]);
     }
@@ -219,7 +240,7 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
     public function offsetExists(mixed $offset): bool
     {
         $rs = $this->execute('/offset_exists', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
             'offset' => serialize($offset),
         ]);
         return (bool) $rs['value'];
@@ -257,8 +278,11 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 
     private function iterate(string $method): mixed
     {
+        if ($this->local instanceof LocalIterator && $this->local->iterate($method, $result)) {
+            return $result;
+        }
         $rs = $this->execute('/iterate', [
-            'object' => $this->objectId,
+            'object' => $this->getObjectId(),
             'method' => $method,
         ]);
         return $rs['result'];
@@ -266,9 +290,14 @@ class RemoteObject implements \ArrayAccess, \Stringable, \Iterator, \Countable
 
     private function execute(string $path, array $params = []): array
     {
+        return $this->boundClient()->execute($path, $params);
+    }
+
+    private function boundClient(): Client
+    {
         if (!$this->client) {
             throw new Exception('This remote object is not bound to a client, and cannot initiate remote calls');
         }
-        return $this->client->execute($path, $params);
+        return $this->client;
     }
 }

@@ -19,9 +19,19 @@ use Swoole\Timer;
 
 class Client
 {
-    private const RELEASE_BATCH_SIZE = 16;
+    private const RELEASE_BATCH_SIZE = Context::RELEASE_BATCH_SIZE;
+
+    // Amortize encoding and acknowledgement across several releases.
+    private const MIN_ATTACHED_RELEASES = 8;
 
     private const RELEASE_DELAY_MS = 100;
+
+    private bool $attachReleases = true;
+
+    // Only use the raw format on the connection that advertised support for it.
+    private ?\WeakReference $rawConnection = null;
+
+    private ?\WeakReference $pinnedConnection = null;
 
     /** @var array<int, int> */
     private array $releaseQueue = [];
@@ -60,7 +70,7 @@ class Client
     // Not readonly, so that it has a default: __destruct() also runs on an instance built without the constructor.
     private string $id = '';
 
-    private readonly int $ownerCoroutineId;
+    private int $ownerCoroutineId;
 
     public function __construct(string $host = '127.0.0.1', int $port = Server::DEFAULT_PORT, array $options = [])
     {
@@ -125,6 +135,30 @@ class Client
         return $client instanceof static ? $client : null;
     }
 
+    /** @internal A remote object belongs to the socket that created it, even after a reconnect. */
+    public function connectionToken(): ?\WeakReference
+    {
+        if ($this->pinnedConnection !== null) {
+            return $this->client->connected && $this->pinnedConnection->get() === $this->client->socket
+                ? $this->pinnedConnection : null;
+        }
+        return $this->client->connected ? \WeakReference::create($this->client->socket) : null;
+    }
+
+    /** @internal Bind each new borrower to the same socket, starting after the first RPC. */
+    public function pinConnection(): void
+    {
+        if ($this->pinnedConnection === null) {
+            if (($this->client->headers[Context::PIN_HEADER] ?? null) !== '1') {
+                throw new Exception('The RemoteObject server does not support connection pinning');
+            }
+            $this->pinnedConnection                            = $this->connectionToken() ?? throw new Exception('The remote object connection was lost');
+            $this->client->requestHeaders[Context::PIN_HEADER] = '1';
+        }
+        $this->ownerCoroutineId                       = Coroutine::getCid();
+        $this->client->requestHeaders['coroutine-id'] = $this->ownerCoroutineId;
+    }
+
     public function getId(): string
     {
         return $this->id;
@@ -132,11 +166,17 @@ class Client
 
     public function execute(string $path, array $array)
     {
+        if ($this->pinnedConnection !== null && $this->ownerCoroutineId !== Coroutine::getCid()) {
+            throw new Exception('The pinned connection belongs to another coroutine');
+        }
         return $this->withLock(fn () => $this->request($path, $array));
     }
 
     public function release(int $objectId): void
     {
+        if ($objectId <= 0 || ($this->pinnedConnection !== null && $this->connectionToken() === null)) {
+            return;
+        }
         $this->releaseQueue[$objectId] = $objectId;
         // A destructor may run inside request unserialization. It must not wait for its own lock.
         if (count($this->releaseQueue) >= self::RELEASE_BATCH_SIZE
@@ -210,6 +250,11 @@ class Client
             Timer::clear($this->releaseTimer);
             $this->releaseTimer = null;
         }
+        if ($this->pinnedConnection !== null && $this->connectionToken() === null) {
+            // The original server connection owns the remaining objects and releases them on close.
+            $this->releaseQueue = [];
+            return;
+        }
         $objects            = $this->releaseQueue;
         $this->releaseQueue = [];
         foreach (array_chunk($objects, self::RELEASE_BATCH_SIZE, true) as $batch) {
@@ -229,13 +274,44 @@ class Client
 
     private function request(string $path, array $array): array
     {
-        if (!$this->client->post($path, $array)) {
+        if ($this->pinnedConnection !== null && $this->connectionToken() === null) {
+            throw new Exception('The pinned remote object connection was lost');
+        }
+        // Snapshot under the connection lock. A destructor may enqueue more IDs while post() yields.
+        $batch = [];
+        if (count($this->releaseQueue) >= self::MIN_ATTACHED_RELEASES && $this->attachReleases
+            && $path !== '/destroy_batch' && $path !== '/destroy') {
+            $batch            = array_slice($this->releaseQueue, 0, self::RELEASE_BATCH_SIZE);
+            $array['release'] = serialize($batch);
+        }
+        $body  = $array;
+        $field = Context::rawField($array);
+        if ($field !== null && $this->rawConnection !== null && $this->client->connected
+            && $this->rawConnection->get() === $this->client->socket) {
+            $path = Context::RAW_PREFIX . $path;
+            $body = Context::encodeRawRequest($array, $field);
+        }
+        if (!$this->client->post($path, $body)) {
             throw new Exception($this->client->errMsg);
+        }
+        if (($this->client->headers[Context::RAW_HEADER] ?? null) === Context::RAW_PREFIX) {
+            $this->rawConnection = $this->connectionToken();
         }
         // A malformed body is reported below as an exception, without an unserialize warning.
         $result = Context::decode($this->client->body);
         if (!is_array($result) || !array_key_exists('code', $result)) {
             throw new Exception('Malformed response from the remote object server');
+        }
+        if ($batch) {
+            if (($result['released'] ?? false) === true) {
+                foreach ($batch as $id) {
+                    unset($this->releaseQueue[$id]);
+                }
+                unset($result['released']);
+            } else {
+                // Older servers ignore the extra field. Leave the timer and batch flush in charge.
+                $this->attachReleases = false;
+            }
         }
         if ($result['code'] != 0) {
             throw Exception::fromResponse($result);
