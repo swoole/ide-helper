@@ -22,6 +22,9 @@ namespace Swoole\WebSocket;
  * \Swoole\Coroutine::sleep()) could reach the "message" callback even when the callback rejected the handshake
  * afterwards.
  *
+ * Since Swoole 6.1.15, data still arriving on a WebSocket connection that is closing is dropped (security fix).
+ * Before, it could be handled as a new HTTP request.
+ *
  * @not-serializable Objects of this class cannot be serialized, unless PHP is compiled with Zend Thread Safety (ZTS)
  *                   enabled and Swoole is installed with the "--enable-swoole-thread" configuration option, in
  *                   which case they are serializable so that they can be handed over to worker threads.

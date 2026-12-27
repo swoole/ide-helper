@@ -476,8 +476,8 @@ class Server
      * @return bool Returns true on success, or false on failure.
      * @see \Swoole\Server\Port::on()
      * @see \Swoole\Server::getCallback()
-     * @see https://github.com/swoole/swoole-src/blob/v6.1.14/ext-src/swoole_server.cc#L50
-     * @see https://github.com/swoole/swoole-src/blob/v6.1.14/ext-src/swoole_server_port.cc#L33
+     * @see https://github.com/swoole/swoole-src/blob/v6.1.15/ext-src/swoole_server.cc#L50
+     * @see https://github.com/swoole/swoole-src/blob/v6.1.15/ext-src/swoole_server_port.cc#L33
      */
     public function on(string $event_name, callable $callback): bool
     {
@@ -515,6 +515,15 @@ class Server
      * SWOOLE_THREAD mode) is bound to one CPU, picked in turn from the CPUs the server is allowed to run on minus those
      * listed in setting "cpu_affinity_ignore", right before its onWorkerStart callback runs. Before Swoole 6.1.11,
      * both of these settings were accepted but never applied.
+     *
+     * When setting "enable_static_handler" is on, a request is served as a static file only if its path starts with
+     * "/". Each path in setting "static_handler_locations" covers itself and what's below it only: "/static" covers
+     * "/static/a.css" but not "/static-secret.php". A path containing ".." must still point inside one of those
+     * locations once resolved. Requests not served as static files are handled by your "request" callback as usual.
+     * This is so since Swoole 6.1.15 (security fix); before, a location was matched as a plain prefix of the path.
+     *
+     * Since Swoole 6.1.15, setting "upload_max_filesize" lets a request larger than setting "package_max_length" be
+     * accepted only for methods POST, PUT, DELETE, PATCH, and QUERY.
      *
      * @param array $settings Settings as key-value pairs. Keys are option names; class \Swoole\Constant contains most of them declared as constants with an "OPTION_" prefix.
      * @return bool Returns true on success. Returns false if the server has already been started, or (in the SWOOLE_THREAD mode) when called in a thread not related to the server.
@@ -1056,7 +1065,7 @@ class Server
      * @see \Swoole\Server::protect()
      * @see \Swoole\Constant::OPTION_HEARTBEAT_IDLE_TIME
      * @see \Swoole\Constant::OPTION_HEARTBEAT_CHECK_INTERVAL
-     * @see https://github.com/swoole/swoole-src/blob/v6.1.14/ext-src/swoole_server.cc#L3063 The actual default value of parameter $ifCloseConnection
+     * @see https://github.com/swoole/swoole-src/blob/v6.1.15/ext-src/swoole_server.cc#L3063 The actual default value of parameter $ifCloseConnection
      */
     public function heartbeat(bool $ifCloseConnection = false): array|false
     {
