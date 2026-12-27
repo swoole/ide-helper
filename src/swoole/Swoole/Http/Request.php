@@ -87,7 +87,8 @@ class Request
      * part header, instead of making the content of the part be taken as the path of an already-saved upload.
      *
      * Since Swoole 6.1.15, a multipart body whose boundary (the separator named in header "Content-Type") is longer
-     * than 70 characters is rejected, and a form field name or file name containing an encoded NUL byte ("%00") is cut
+     * than 70 characters is rejected, as is one that gives a form field name or file name in array syntax (e.g.,
+     * name[]="a" instead of name="a[]"). A form field name or file name containing an encoded NUL byte ("%00") is cut
      * off right before it.
      *
      * @see \Swoole\Http\Request::create()
